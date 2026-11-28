@@ -1,6 +1,6 @@
 # Schematic 1 · Plan and Draw Functional Areas
 
-Verify the window, project, and page using [Connection and Environment](setup.md). Use `__help` in the target window for parameters, defaults, and results.
+Verify the window, project, and page using [Connection and Environment](setup.md). Use `__help` in the target window for parameters, defaults, results, and examples.
 
 The project supplies the confirmed scope, intended connections, and design conditions.
 
@@ -73,18 +73,19 @@ Use these rules for new drawings and later cleanup. Direct-wire length and place
 
 For a new area, use `schematic.placeRegion` to draw its box and title, or reuse a box already created by `buildBlock`; do not draw a duplicate. Use `listRects` to check its `span`, and verify the title and actual image. Returning a box ID alone does not confirm the title was created.
 
-`placeRegion` uses `x,y` for the upper-left corner and top edge of the box. `buildBlock.region` uses `x,y` for the lower-left corner. Both calculate with +Y upward, so do not reuse the same Y value without conversion. Adjust dimensions for actual components, pin leads, and text.
+Check the coordinate origin in current help for each area command. Size the frame from actual components, leads, and text.
 
-`buildBlock` is an initial placement and wiring macro; it does not guarantee the required layout or direct connections. Default power and multi-pin nets use a label on each pin. Explicit `style:"wire"` also connects directly only when the input resolves to exactly two pins. To directly connect nearby pins within an area, use `nets:[]` to create only the box and initial component placement, read back `refMap` and actual pins, arrange components, then wire one area at a time. An unwired area is not complete.
+Use `schematic.buildBlock` for initial frames and placement. Read back positions and actual pins, then use the normal area workflow for required direct wiring. Verify wires and labels before accepting the area.
 
 ## Command index
 
-| Task | Commands | Purpose |
+| Commands | When to use | What to verify |
 | --- | --- | --- |
-| Inspect current page | `schematic.getPageInfo`, `schematic.listComponents`, `schematic.listPins`, `schematic.listNets` | Confirm target page, components, pins, and nets. |
-| Functional areas | `schematic.placeRegion`, `schematic.listRects`, `schematic.modifyRect` | Draw a box with a title for every new area, then read back its bounds. Adjust to the contents; do not omit boxes or count a written plan as a drawn area. |
-| Regions and locating | `schematic.listRects`, `schematic.modifyRect`, `schematic.checkRectOverlap`, `schematic.placeRegion`, `schematic.getComponentsInRect`, `schematic.getPrimitivesInRegion`, `schematic.getPrimitiveAtPoint`, `schematic.getSelection` | Inspect or modify regions and locate primitives by region, point, or selection. |
-| Titles and location | `schematic.placeText`, `schematic.listTexts`, `schematic.modifyText` | Place, inspect, or edit titles. |
+| `schematic.getPageInfo`, `schematic.listComponents`, `schematic.listPins`, `schematic.listNets` | Plan the sheet and areas | Verify the sheet, components, actual pins, and nets. |
+| `schematic.placeRegion`, `schematic.listRects`, `schematic.modifyRect`, `schematic.checkRectOverlap` | Draw or adjust area frames | Verify actual frames, bounds, and overlaps. |
+| `schematic.placeText`, `schematic.listTexts`, `schematic.modifyText` | Add or adjust titles | Verify text, position, and obstructions. |
+| `schematic.getComponentsInRect`, `schematic.getPrimitivesInRegion`, `schematic.getPrimitiveAtPoint`, `schematic.getSelection` | Locate an area or object | Confirm the sheet, object identity, and coverage. |
+| `schematic.buildBlock` | Start building a functional area | Read back frames, parts, and actual pins, then check layout and wiring. |
 
 After verifying the boxes and titles, proceed to [component placement and layout](schematic-02-component-layout.md).
 

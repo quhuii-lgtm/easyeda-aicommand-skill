@@ -5,20 +5,36 @@ Use `__help` in the target window for parameters, defaults, results, and example
 <a id="pcb-stage-check"></a>
 ## PCB Stage Check
 
-At each applicable checkpoint, read the current board, run `node <skill>/scripts/check-pcb-stage.mjs <check.json>`, and retain its JSON output. File paths are relative to the configuration file. Look up command parameters with `__help` in the target window.
+At each applicable checkpoint, run `node <skill folder>/scripts/check-pcb-stage.mjs <check-config.json>` and keep the JSON report. File paths are relative to the check configuration. Use `__help` for the target window's command parameters.
+
+**Setup check.** After reopening the saved board, set `stage: "setup"`, `proxyUrl`, `instanceId`, `projectUuid`, `docUuid`, `rulesFile`, `stackupFile`, and `process.source`. Provide the approved native rule and stackup files. The script checks enabled copper layers and their roles, the physical stack, rule definitions, and bindings. Start drawing only with a `pass` for the current board and revision.
+
+Put project-specific rule definitions in `rulesFile` and keep one general default each for Safe Spacing and Track. Use `process.expectedRulesFile` with `{name, scope:{configuration,netRules}}` for approved net assignments. For region or other source-level assignments, also supply the approved saved source from the same PCB as `process.expectedRuleBindingsSource`. Verify which nets, layers, and regions the rules cover before recording the approved reference. Investigate unknown assignments or missing references. Matching source records show that those assignments agree with the reference. Check region geometry and effective scope against the project requirements.
 
 | `stage` | When to run and what to provide |
 | --- | --- |
-| `placement` | After placing or moving parts in each functional area and before routing that area. Set `placementFile` to the placement checker input with the current board digest. Check body, board, and slot clearances, nearby parts, and assembly space. For fine-pitch parts, set `manufacturing.exportTemporary: true` or supply matching Gerber to check mask webs and merged openings. |
+| `placement` | After placing or moving parts in each functional area and before routing that area. Set `placementFile` to the placement checker input with the current board digest. Keep all board components in `components` for collision checks. Use only the current area’s reference designators in `moves`, with their readback positions and rotations, to limit the check to that area. Check body, board, and slot clearances, nearby parts, and assembly space. For fine-pitch parts, set `manufacturing.exportTemporary: true` or supply matching Gerber to check mask webs and merged openings. |
 | `routing` | After each routing, trace edit, or drilling batch and after finishing each functional area. Set `routing` to a region or nets accepted by `pcb.reviewLocalRouting`. Check trace width, copper clearance, drill size, annular rings, drill spacing, copper to board and cutout edges, and connections at the area boundary. When changes affect nearby vias, exposed pads, or fine-pitch pads, recheck mask and paste openings using current Gerber and drill files. Compare board-wide connectivity and DRC against the pre-edit results. |
 | `repour` | After each actual refill. Optionally set `copper` to `[{primitiveId,sections:[{id,start,end,minimumMm}]}]`. Section endpoints use mil and the width limit uses mm. Check key power and ground ties and added disconnections. |
 | `manufacturing` | After generating the final Gerber, drill, BOM, and placement files and before release. Set `manufacturing.gerber`, `revision`, and `object`. If available, supply `stencil` and `assembly` with `bom`, `placement`, `assignment`, and actual part dimensions. |
 
 Common configuration fields are `proxyUrl`, `instanceId`, `projectUuid`, `docUuid`, and `stage`. Record the process authority in `process.source`. Supply order material, thickness, and copper weights as `process.pcbDfm` using the current `pcb.runDfm` help. Set `process.minimumViaHoleGapMm` and `process.minimumMaskBridgeMm` to the confirmed hole-edge gap and mask-opening web for this order. To retain a temporary export, set `manufacturing.saveTemporaryAs` to a new file path.
 
+- Use `expectedRevision` to reject an old board capture. For stackup and rule-scope checks, provide `process.profile` with the inputs of `pcb.checkManufacturingProfile` and `process.expectedRulesFile` with the previously verified `{name, scope:{configuration,netRules}}` readback. A profile name alone does not verify bindings. Set `process.minimumViaAnnularRingMm` to the selected ordinary-via design target when applicable.
+- For a rule change on an existing board, provide `process.beforeRuleChangeSource` to compare raw pour bindings. An unset binding and an explicit default differ. Use the original and current Gerber to check the manufacturing layers separately.
+- In the placement input, set `requireAssemblyEnvelopes: true` for this check. Provide explicit `board.assemblyKeepouts` polygons with `name` and `side` (`top`, `bottom` or `both`). A component's `envelopes.leads` and `envelopes.access` use the same maximum dimensions, part number, source and offsets as its body. Supply offsets in the component's board-facing local axes after any required back-side mirroring. Record an explicit sourced `applicable:false` when appropriate. An empty keepout list means verified absent.
+- For final files, use `saveReadbackFile` and register `manufacturing.gerberSha256` and the supplied `manufacturing.fingerprints` (`bom`, `placement`, `assignment`, `stencil`) against the same saved revision. Use `manufacturing.drillTargets` with the fields in `dfm.inspectManufacturingFiles` help. Keep the same revision when comparing DRC, manufacturing results, and live silkscreen checks. Unknown rule execution, missing rows and unreadable manufacturing geometry remain open.
+- When installed help lists `minimumSilkDrillGapMm` for `dfm.inspectManufacturingFiles`, set `process.minimumSilkDrillGapMm` for the actual top/bottom Gerber clearance to round plated and non-plated drill holes. Report geometry bounds and leave slots and source assignment open when unsupported.
+
 Identify each functional area by name, board region, and relevant references or nets. Include its boundary and nearby objects that can affect it. For checks that run on the whole board, locate the relevant findings in the area and record the coverage. Several areas can share one board readback. Keep separate placement and routing results for each area with their PCB revisions.
 
-Resolve findings that affect routing or delivery and rerun the affected checks. Review `incomplete` items and rerun stale reports. Supply separate evidence for omitted checks such as assembly interference, merged openings, special holes, hole-to-copper spacing across layers, minimum copper neck across the full region, islands, and actual connectivity. Check current, temperature rise, impedance, and return paths against the project requirements.
+Use the extension to read back the area and its boundary, then run the stage script. Reuse extension results already included in the report. Record the stage, PCB revision, location, evidence, and final decision for each area.
+
+- **Pass.** Every applicable required check has supporting evidence. For gaps in the script's coverage, use the actual Gerber, drill output, visual inspection, or readback from the same revision. Record the method and result. Explain why any check does not apply.
+- **Rework.** Evidence confirms a violation of the approved requirements. Fix it within the approved scope and rerun affected checks on the new revision.
+- **Pending.** Evidence is missing or conflicts, or a process choice is unresolved. Investigate first. Ask the requester to decide exceptions or approve changes outside the agreed scope. Resolve items that affect further routing or delivery before accepting the area.
+
+Supplement gaps for assembly interference, merged openings, special holes, hole-to-copper spacing across layers, minimum copper necks, islands, and actual connectivity. Check current, temperature rise, impedance, and return paths against project requirements.
 
 ## Before-and-After Comparison
 
@@ -74,11 +90,9 @@ After a correction, recapture the affected region and recheck its relevant data.
 
 ### Interpret DRC results
 
-`pcb.runDrc.violations` retains the native result tree. `pcb.runDrcDetailed.violations` lists individual violations, while `rawResult` retains the complete native tree. Counts classify leaf items by severity; unknown items or incomplete returned branches must not be treated as a pass. `passed` only means this API call listed no violations; it does not prove that every rule or manufacturing requirement passed. Check `__help` for fields and parameters.
+Use `pcb.getRevision` to confirm the board and rule revision. Rerun stale reports or reports with an unconfirmed target. Use `pcb.runDrcDetailed` to inspect individual findings by object, net, rule, and layer. Keep incomplete results and unknown rule coverage open.
 
-For recognized native detailed-result leaves, `xMil` and `yMil` are in mil relative to the data origin (`coordinateUnit:"mil"`, `coordinateBasis:"data-origin"`). Do not add a canvas-origin offset when using these coordinates. Raw `x`, `y`, and the full raw tree remain available. Leaves whose native structure is not recognized have no mil coordinates and cannot be located by coordinates. This mapping reflects observed native structures, not a universal unit guarantee from the official API.
-
-Coordinate-based view zoom remains limited: public zoom APIs can report success without changing the visible view. Verify the actual canvas before reporting successful localization. Use `pcb.select` with violation object IDs to help find objects; selection does not replace coordinate zoom or move primitives.
+Use mil coordinates directly when the report identifies them as data-origin coordinates. Confirm the actual view after coordinate zoom. Select by object ID when useful.
 
 ### Save and Reopen Scope
 
@@ -89,15 +103,9 @@ Coordinate-based view zoom remains limited: public zoom APIs can report success 
 
 ### Restore one PCB from a source backup
 
-Before a multi-object edit that would be costly to reconstruct, `pcb.sourceCheckpoint` can make a verified source checkpoint. It does not edit or save the PCB. Confirm `verified:true` and read the returned storage location; the proxy file stack keeps the latest five checkpoints per project, while the offline extension-storage fallback is a single slot and can replace the previous checkpoint.
+Before a multi-object change, use `pcb.sourceCheckpoint` to create and verify the checkpoint location. Check current help for retention.
 
-Use `pcb.sourceRollback` only for an explicitly authorized restore of one PCB. `verifyPersistence` defaults to `true`; check `__help` for parameters. Do not rely on this path to restore complex filled copper: filled objects may be missing and rebuilding them may change copper geometry. This recovery has not passed for complex poured boards.
-
-1. Compare the complete restored source with the selected backup.
-2. Confirm the result reports `saved:true`.
-3. Confirm the target PCB page closes, reopen that PCB, and compare the complete source again.
-
-If `saved:false` or the PCB was not reopened and rechecked, do not report a persistent restore. If any result is unknown, stop dependent work and inspect the current PCB. Full-project `module.restoreFile` is a separate merged-import path that remains metadata-only with `contentVerified:false`; it does not prove complete source restoration.
+Use `pcb.sourceRollback` only for an explicitly authorized PCB. Compare the restored source, confirm the save, close and reopen the PCB, then compare the full source again. Inspect the target if the outcome is uncertain. Verify restoration of complex copper fills separately. Project archive merge-import confirms import status only.
 
 ### Acceptance Result Format
 
@@ -111,81 +119,25 @@ State actual save/reopen status. Any applicable failure makes the overall result
 
 ## Run DFM After DRC
 
-After complete DRC passes, run PCB DFM and applicable SMT manufacturing/assembly checks for the intended order process. Use the DFM command reference linked from the skill entry and check the installed version, parameters, and coverage limits.
-
-- Verify target PCB, saved revision, material, board thickness, copper thickness, stackup, and assembly process.
-- Compare the drawing, check inputs, and intended order process; record differences and their resolution.
-- Check report completeness, item-level results, and coverage; API success alone is insufficient.
-- Use an applicable method to check required items that were skipped, unsupported, or approximated, and keep the basis.
-- Do not replace an unsupported process with a supported default just to obtain a pass.
-- After fixes, rerun checks. Keep complete DRC and applicable DFM results for the final submission revision.
-- If manufacturer parsing is required, export check files and upload under existing authorization. Do not submit the order until parsing passes.
-
-Report the result revision, input process, item-level outcomes, supplemental-check basis, and unresolved issues for project-stage acceptance. Passing within the tool's coverage does not mean all manufacturing requirements pass.
-
-## Checks, save, and manufacturing exports
-
-- Use `pcb.getRevision` to compare a prior DRC report with the current board and rule snapshots. Rerun DRC if the result is stale or its revision cannot be confirmed.
-- Back up and read back the intended modification before using `pcb.save` with reopen verification. Check both the save acknowledgement and the comparison after reopening.
-- Use `pcb.reviewLocalRouting` for local trace/arc contact candidates and known same-layer clearance estimates against supported pad shapes and vias. Distances to objects with unassigned nets are listed separately, not as confirmed inter-net violations. Check coverage and read status; full electrical connectivity and copper-island proof are not implemented.
-- Use `pcb.reviewCopperShape` for one selected pour and optional requested cross-sections. Sections do not identify the narrowest point across the whole pour; sharp-corner candidates cover only straight-connected corners on the outer contour. Do not infer whole-pour minimum neck, electrical connectivity, or islands.
-- For DFM, inspect manufacturing silkscreen findings and any supplied pad-purpose evidence separately from pad clearance.
-
-1. Use `pcb.runDrcDetailed` to locate issues by object, net, rule, and layer; do not rely on totals alone.
-2. Use `pcb.runDfm`, `pcb.runSmtDfm`, and `pcb.checkManufacturingProfile` as required. Profile data needs sources; verify actual manufacturer stackup, calculations, and order separately.
-3. After `pcb.save`, check the result. Follow the [save and reopen scope](pcb-06-verify-and-save.md#save-and-reopen-scope): local changes generally need target/affected/non-target readback and save; whole-board delivery or listed persistence-sensitive changes require reopening the affected PCB.
-4. Export Gerber, BOM, placement data, or netlist as needed. Check units, layers, holes, and component information using [production file requirements](manufacturing-file-requirements.md).
-
-DRC, manufacturing geometry checks, and production-order consistency are separate conclusions. If project manufacturing data is missing, do not guess board thickness, copper weight, Dk, or impedance parameters.
+For manufacturing delivery, confirm complete DRC on the final board. Run PCB DFM and applicable SMT DFM for the confirmed material, board thickness, copper weights, and assembly process. Resolve unclear process choices first. Review item results and coverage. Check required items that the tool skipped, approximated, or lacked data for. Rerun affected checks on the revised board after rework. Use the [stage checks](#pcb-stage-check) for local work.
 
 ## Order checks and manufacturing profile
 
-`pcb.runDfm` checks PCB process rules; `pcb.runSmtDfm` checks SMT assembly; `pcb.checkSameNetPadSpacing` checks same-net pad spacing. All three are available under AI Command Engine on the PCB page and use the same processing and summary as the commands. These checks do not edit the board, save, upload, or place an order.
+1. Follow the [manufacturing file requirements](manufacturing-file-requirements.md) to check Gerber, drill, BOM, placement, and actual stencil files from the same saved revision. Use the approved machine-placement list and check side, origin, rotation, and footprints. Keep missing or conflicting footprints open.
+2. Use `dfm.inspectManufacturingFiles` to check actual mask dams and merged openings, body and edge clearances, silkscreen, drill-to-paste overlap, and mouse-bite candidates. Review suspected gaps. Use manufacturing-file coordinates for specific holes. Check the actual stencil separately from design paste. Treat same-net spacing, layer estimates, and approximate geometry within their stated scope.
+3. Keep the original manufacturer finding. Convert its coordinates to the target single-board origin, use `pcb.lookupDfmCoordinate` to find candidates, and verify them in manufacturing output.
+4. Use `pcb.checkManufacturingProfile` to compare the supplier stackup, design rules, and order. Verify the actual order and distinguish nominal from finished thickness. For impedance, include the calculation record and map nets to copper layers. Keep missing evidence open. Upload only within existing authorization and confirm manufacturer parsing before submitting the order.
 
-Use the confirmed machine-placement designators for SMT DFM. For final single-board or panel files, use `dfm.inspectManufacturingFiles` with the matching Gerber, drill files, placement BOM and coordinates. Inspect mask openings, body and edge clearance, drill-to-paste overlap, and mouse-bite candidates. Check missing inputs in the report. Identify whether the paste file is design artwork or the actual stencil.
+Record DRC, manufacturing geometry, and order consistency separately. A local DFM pass covers completed checks. If real-time DRC is unavailable, use available whole-board DRC and report its coverage.
 
-Ask the user for the copper weight for this order. Verify that the target help supports the required inputs. Copper weight applies to PCB DFM only.
-
-Current coverage is 18 PCB DFM items, 7 SMT DFM items, and 1 same-net spacing item. The response `data` includes `results`, `expectedCount`, `issues`, `coverage`, `documentUuid`, `checkType`, `inputs`, `timestamp`, `upstream`, and summary state. Report a pass within the command's scope only when `complete:true` and `passed:true`. `ok:true` means the handler returned successfully; compatibility field `upstreamPassed` does not mean JLC's online service passed.
-
-Missing input, failed reads, or fallback/inferred required data must leave the check incomplete. Review `coverage`, `issues`, and `upstream`, not only `passed` or issue count. Source copper-thickness reports are separate from DFM judgment. A mismatch in the drawing, or missing/unparseable physical-layer data, does not by itself fail DFM or establish copper-weight matching.
-
-These checks use local process tables and geometry algorithms; they are not a live, exhaustive JLC website check or production release. Geometry limitations include: spacing only counts positive gaps between `Line` objects, not touching, overlap, `Arc`, or `Polyline`; oblong pads and uneven annular rings use maximum-axis approximations; same-net pad spacing uses capsule and inscribed-circle approximations. Copper-layer count uses a copper-primitive heuristic; component class may be identified by name; list index may help locate IDs. Reported positions are for review only; the command does not repair the board. The menu can show item results and issue positions and lets the user export TXT or JSON. AI commands do not open a save dialog, clear logs, or automatically write a report. Confirm the active PCB matches the report before using coordinates.
-
-`pcb.checkManufacturingProfile` is a read-only comparison of caller-supplied JSON `profile` and readable PCB rules. It does not save settings, modify the board, or order boards. Pass profile content as a file; do not place it in project description or claim extension settings persist with the project.
-
-Collect the manufacturer stackup, order selections, and actual order confirmation. For impedance, include the actual calculation record and map nets to EDA copper layers. Use target-window help for the profile schema. Keep missing evidence unknown and distinguish nominal from finished thickness.
-
-Review matched, mismatched, unknown, and inapplicable items separately. Report matches within the available evidence. Physical-layer readback alone cannot confirm the production stackup or order.
-
-References: [JLC impedance and stackup](https://jlcpcb.com/impedance), [JLC impedance calculator](https://jlcpcb.com/pcb-impedance-calculator), and [official rule selector format](https://github.com/easyeda/easyeda-format-skill/blob/main/primitives/PCB/rule_selector.md). Definitions do not prove host behavior or production acceptance.
-
-## Net queries and manufacturing exports
-
-| Command | Output | Limits |
-| --- | --- | --- |
-| `pcb.exportDsn` | Autorouter DSN; supported versions also return matching `routeBaseline`. | Keep the response and DSN sent to the service; rules may still be incomplete. |
-| `pcb.exportNetlist` | Current PCB netlist. | Success does not establish connectivity; verify board and net source. |
-| `pcb.exportGerber` | Manufacturing Gerber data. | Check layers, holes, outline, and file integrity; export is not production acceptance. |
-| `pcb.exportPickPlace` | Placement data. | Check components, units, origin, and orientation; export is not placement-data acceptance. |
-| `pcb.autoRouteGetResult` | Original SES filename and Base64. | Read-only; not imported or saved. |
-
-Decode or save manufacturing exports according to returned format; check encoding, content, and file fields from current help. Check completeness and consistency with project and manufacturing settings. File presence, decodable Base64, or router success does not replace content review, PCB DRC, manufacturing review, or order confirmation.
-
-`pcb.select`, `pcb.clearSelection`, and `pcb.getSelection` manage current selection; `pcb.crossProbe` locates designators, pins, or nets between schematic and PCB; `pcb.getComponentPads` reads component pads. Verify instance and object IDs first. Cross-probe, highlight, and selection aid inspection but do not prove connection or save state. Net topology can combine `pcb.getNetInfo`, `pcb.getNetPrimitives`, `pcb.getNetLength`, and `pcb.exportNetlist`; consistent readings still do not replace relevant DRC and connectivity checks.
-
-On EDA 4.1.78, these commands have explicit EDA 4.2 version guards: `pcb.getCurrentLayer`, `pcb.listStackingConfigs`, `pcb.getStackingConfig`, `pcb.applyStackingConfig`, `pcb.saveStackingConfig`, `pcb.renameStackingConfig`, `pcb.deleteStackingConfig`, `pcb.setDefaultStackingConfig`, `pcb.startRealTimeDrc`, `pcb.stopRealTimeDrc`, and `pcb.getRealTimeDrcStatus`. Execution, saving, and readback still need confirmation on a supported version.
-
-
-For production delivery, continue with [Manufacturing File Requirements](manufacturing-file-requirements.md) for output and order checks.
+[JLC impedance and stackup](https://jlcpcb.com/impedance) · [JLC impedance calculator](https://jlcpcb.com/pcb-impedance-calculator) · [Official rule selector format](https://github.com/easyeda/easyeda-format-skill/blob/main/primitives/PCB/rule_selector.md)
 
 ## Command index
 
-| Task | Commands | Purpose |
+| Commands | When to use | What to verify |
 | --- | --- | --- |
-| Board view, DRC, and save | `pcb.zoomToBoardOutline`, `pcb.runDrc`, `pcb.runDrcDetailed`, `pcb.getNetInfo`, `pcb.save` | Fit the outline without moving primitives, run DRC, inspect a net, and save. `visualVerified:false` needs visual inspection; a clean DRC alone does not prove full rule or manufacturing acceptance. |
-| PCB source checkpoint | `pcb.sourceCheckpoint` | Before a multi-object change, create and verify a checkpoint. It does not edit or save the PCB; check the returned storage location and retention behavior. |
-| PCB source recovery | `pcb.sourceRollback` | Restore one explicitly authorized PCB from a source backup; default `verifyPersistence:true`, compare complete source, confirm save and close, then reopen and compare again. |
-| Manufacturing checks | `pcb.runDfm`, `pcb.runSmtDfm`, `pcb.checkSameNetPadSpacing` | Check PCB process, SMT placement, or same-net pad spacing. Review each command's coverage and unknowns. |
-| Manufacturing output | `pcb.exportGerber`, `pcb.exportPickPlace` | Export Gerber or placement data. Check each output for the current project. |
-| Manufacturing profile, export, and deletion | `pcb.checkManufacturingProfile`, `pcb.exportNetlist`, `pcb.delete` | Verify inputs and targets, then check the delivery scope. |
+| `pcb.zoomToBoardOutline`, `pcb.getRevision` | View the outline or confirm the revision | Verify the view, board, and revision. |
+| `pcb.runDrcDetailed`, `pcb.runDrc`, `pcb.getNetInfo`, `pcb.reviewLocalRouting`, `pcb.reviewRoutingRemnants`, `pcb.reviewRoutingDetours` | Check geometry, connectivity, and DRC | Review coverage, confirmed failures, and unresolved candidates. |
+| `pcb.save`, `pcb.sourceCheckpoint`, `pcb.sourceRollback` | Save, back up, or restore with approval | Verify the board and changes, then reopen within the required scope. |
+| `pcb.runDfm`, `pcb.runSmtDfm`, `pcb.checkSameNetPadSpacing`, `pcb.checkManufacturingProfile`, `dfm.inspectManufacturingFiles`, `pcb.lookupDfmCoordinate` | Review manufacturing and assembly | Verify actual output, limits, rules, coverage, and unlocated findings. |
+| `pcb.exportGerber`, `pcb.exportPickPlace`, `pcb.exportNetlist` | Export deliverables | Verify saved revision, file format, coordinates, and contents. |

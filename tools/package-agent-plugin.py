@@ -9,7 +9,7 @@ from importlib import import_module
 
 
 PLUGIN_NAME = 'ai-command-engine-companion'
-PLUGIN_VERSION = '0.1.0'
+PLUGIN_VERSION = '0.1.1'
 DESCRIPTION = 'JLCEDA schematic and PCB workflows, local checks, and portable collaboration rules.'
 SKILL_PREFIX = 'skills/ai-command-engine/'
 POLICY_REFERENCE = 'references/agent-workflow.md'
@@ -71,7 +71,8 @@ def verify_entries(entries: dict[str, bytes]) -> None:
     required = (
         'SKILL.md', 'SKILL_ZH.md', 'VERSION', 'package-lock.json', 'scripts/start-proxy.ps1',
         'scripts/command-proxy.mjs', 'scripts/check-schematic.mjs', 'scripts/check-pcb-placement.mjs',
-        'scripts/check-pcb-stage.mjs', 'references/pcb-06-verify-and-save.md',
+        'scripts/check-pcb-stage.mjs', 'scripts/set-pad-mask-ui.mjs', 'scripts/check-pad-mask-gerber.mjs',
+        'references/pcb-06-verify-and-save.md',
         'references/zh/pcb-06-verify-and-save.md', POLICY_REFERENCE,
     )
     for name in required:

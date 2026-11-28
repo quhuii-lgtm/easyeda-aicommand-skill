@@ -61,14 +61,18 @@ function readRing(ring, name) {
 	return points;
 }
 
-function bodyPolygon(component) {
-	const { widthMm, heightMm, offsetXMm = 0, offsetYMm = 0, rotationOffsetDeg = 0 } = component.body;
+function bodyPolygon(component, model = component.body) {
+	const { widthMm, heightMm, offsetXMm = 0, offsetYMm = 0, rotationOffsetDeg = 0 } = model;
 	const angle = (component.rotationDeg + rotationOffsetDeg) * Math.PI / 180;
 	const cos = Math.cos(angle), sin = Math.sin(angle);
 	return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
 		const x = sx * widthMm / 2 + offsetXMm, y = sy * heightMm / 2 + offsetYMm;
 		return [component.xMm + x * cos - y * sin, component.yMm + x * sin + y * cos];
 	});
+}
+
+function regionOverlap(first, second) {
+	return boundaryGap(first, second) <= EPS || contains(first, second[0]) || contains(second, first[0]);
 }
 
 export function checkPlacementDfm(input) {
@@ -79,10 +83,17 @@ export function checkPlacementDfm(input) {
 	if (thresholds.some(value => value !== undefined && (!finite(value) || value < 0)))
 		throw new Error('工艺间距必须为非负毫米值');
 	const unresolved = [];
+	if (!input.components.length) unresolved.push({ check: 'inventory', reason: '没有器件清单可供布局检查' });
 	if (!label(rules.source) || thresholds.some(value => value === undefined))
 		unresolved.push({ check: 'rules', reason: '本次工艺阈值或其来源未齐' });
 	const outer = input.board?.outline ? readRing(input.board.outline, '板框') : null;
 	const slots = (input.board?.cutouts ?? []).map((slot, index) => readRing(slot, `锣槽 ${index + 1}`));
+	const assemblyEdges = (input.board?.assemblyKeepouts ?? []).map(({ name, side, polygon }) => {
+		if (!label(name) || !['top', 'bottom', 'both'].includes(side)) throw new Error('拼板工艺禁放区缺名称或板面');
+		return { name, side, polygon: readRing(polygon, name) };
+	});
+	if (input.requireAssemblyEnvelopes && !Array.isArray(input.board?.assemblyKeepouts))
+		unresolved.push({ check: 'assembly-edges', reason: '未核对拼板工艺边与输送禁放区' });
 	if (!outer || !Array.isArray(input.board?.cutouts))
 		unresolved.push({ check: 'board', reason: '缺实际外框或未确认锣槽清单' });
 	const components = new Map();
@@ -111,31 +122,64 @@ export function checkPlacementDfm(input) {
 			unresolved.push({ check: 'body', ref: item.ref, reason: '缺可与实配料号核对的本体尺寸和来源' });
 			continue;
 		}
-		bodies.push({ ...item, polygon: bodyPolygon(item) });
+		const envelopes = [];
+		for (const kind of ['leads', 'access']) {
+			const model = item.envelopes?.[kind];
+			if (model?.applicable === false && label(model.source)) continue;
+			if (model && label(model.source) && model.partNumber === item.partNumber
+				&& [model.widthMm, model.heightMm].every(v => finite(v) && v > 0)
+				&& [model.offsetXMm ?? 0, model.offsetYMm ?? 0, model.rotationOffsetDeg ?? 0].every(finite))
+				envelopes.push({ kind, polygon: bodyPolygon(item, model), source: model.source });
+			else if (model || (input.requireAssemblyEnvelopes && (kind === 'leads' || item.assembly === 'manual')))
+				unresolved.push({ check: kind, ref: item.ref, reason: '缺与实配型号对应的最大包络或不适用依据' });
+		}
+		bodies.push({ ...item, polygon: bodyPolygon(item), envelopes });
 	}
 	const findings = [];
-	const add = (check, refs, distanceMm, requiredMm, overlap, boundary) => {
+	const add = (check, refs, distanceMm, requiredMm, overlap, boundary, related = []) => {
 		if (overlap || (requiredMm !== undefined && distanceMm + EPS < requiredMm))
-			findings.push({ check, refs, distanceMm, requiredMm: requiredMm ?? null, ...(boundary === undefined ? {} : { boundary }) });
+			findings.push({ check, refs, distanceMm, requiredMm: requiredMm ?? null, ...(boundary === undefined ? {} : { boundary }),
+				side: related[0]?.side, componentAnchorsMm: related.map(item => ({ ref: item.ref, x: item.xMm, y: item.yMm })), ruleSource: rules.source ?? null });
 	};
 	for (const [i, a] of bodies.entries()) {
 		if (!moved.size || moved.has(a.ref)) {
-			if (outer) {
-				const distance = boundaryGap(a.polygon, outer);
-				const outside = !a.polygon.every(point => contains(outer, point));
-				add('board-edge', [a.ref], outside ? 0 : distance, thresholds[1], outside || distance <= EPS);
+			for (const area of [{ kind: 'body', polygon: a.polygon }, ...a.envelopes.filter(value => value.kind === 'leads')]) {
+				if (outer) {
+					const distance = boundaryGap(area.polygon, outer);
+					const outside = !area.polygon.every(point => contains(outer, point));
+					add(area.kind === 'body' ? 'board-edge' : 'assembly-envelope-edge', [a.ref], outside ? 0 : distance,
+						thresholds[1], outside || distance <= EPS, area.kind, [a]);
+				}
+				for (const [index, ring] of slots.entries()) {
+					const distance = boundaryGap(area.polygon, ring);
+					const overlap = distance <= EPS || contains(ring, area.polygon[0]) || contains(area.polygon, ring[0]);
+					add(area.kind === 'body' ? 'routed-cutout' : 'assembly-envelope-cutout', [a.ref], overlap ? 0 : distance,
+						thresholds[2], overlap, { slot: index + 1, part: area.kind }, [a]);
+				}
 			}
-			for (const [index, ring] of slots.entries()) {
-				const distance = boundaryGap(a.polygon, ring);
-				const overlap = distance <= EPS || contains(ring, a.polygon[0]) || contains(a.polygon, ring[0]);
-				add('routed-cutout', [a.ref], overlap ? 0 : distance, thresholds[2], overlap, index + 1);
+			for (const region of assemblyEdges) {
+				if (region.side !== 'both' && region.side !== a.side) continue;
+				for (const area of [{ kind: 'body', polygon: a.polygon }, ...a.envelopes]) {
+					if (regionOverlap(region.polygon, area.polygon)) add('assembly-edge', [a.ref], 0, 0, true, { name: region.name, part: area.kind }, [a]);
+				}
 			}
 		}
 		for (const b of bodies.slice(i + 1)) {
 			if (a.side !== b.side || (moved.size && !moved.has(a.ref) && !moved.has(b.ref))) continue;
 			const distance = boundaryGap(a.polygon, b.polygon);
 			const overlap = distance <= EPS || contains(a.polygon, b.polygon[0]) || contains(b.polygon, a.polygon[0]);
-			add('body-gap', [a.ref, b.ref], overlap ? 0 : distance, thresholds[0], overlap);
+			add('body-gap', [a.ref, b.ref], overlap ? 0 : distance, thresholds[0], overlap, undefined, [a, b]);
+			for (const [owner, neighbor] of [[a, b], [b, a]]) {
+				for (const area of owner.envelopes) {
+					for (const target of [{ kind: 'body', polygon: neighbor.polygon }, ...neighbor.envelopes.filter(value => value.kind === 'leads')]) {
+						if (area.kind === 'leads' && target.kind === 'leads' && owner !== a) continue;
+						const gap = boundaryGap(area.polygon, target.polygon);
+						const overlap = gap <= EPS || contains(area.polygon, target.polygon[0]) || contains(target.polygon, area.polygon[0]);
+						add('assembly-envelope', [owner.ref, neighbor.ref], overlap ? 0 : gap, area.kind === 'access' ? 0 : thresholds[0], overlap,
+							{ part: area.kind, otherPart: target.kind, modelSource: area.source }, [owner, neighbor]);
+					}
+				}
+			}
 		}
 	}
 	return {

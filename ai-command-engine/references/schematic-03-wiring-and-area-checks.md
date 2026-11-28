@@ -1,6 +1,6 @@
 # Schematic 3 · Wire and Check Each Area
 
-Verify the window, project, and page using [Connection and Environment](setup.md). Use `__help` in the target window for parameters, defaults, and results.
+Verify the window, project, and page using [Connection and Environment](setup.md). Use `__help` in the target window for parameters, defaults, results, and examples.
 
 ## Direct Wires and Labels
 
@@ -10,7 +10,7 @@ Verify the window, project, and page using [Connection and Environment](setup.md
 - Keep a direct route within 40 grid cells by default. If the current interface cannot read the grid step, mark it unknown; do not claim to have read it or treat 50 mil as a measured or fixed step. When the grid is unknown, estimate conservatively, read endpoints back after drawing, and check snapping in the EDA interface.
 - Count the entire polyline route, not each segment separately. For branches, find the shortest route between every endpoint pair and use the longest of those routes. Endpoints include pins, label-stub ends, and branch ends. Do not sum all branches as one path.
 - Rework routes longer than 40 cells or use a same-name net label where a local physical connection is unnecessary. Record approved exceptions for required direct routes. Keep routes clear of other nets, symbols, and text.
-- Place labels at clear wire-stub endpoints, not directly on pins. Usually keep `rotation: 0`; `rotation: 180` flips the text and is not a way to left-align it. Leave enough text width for left-facing stubs and check readability from the label anchor and actual display.
+- Place labels on clear stub ends. Check orientation, text anchoring, and the space for left-facing stubs.
 - After placement, verify the attached wire and net name. Usually keep one label per group after directly joining nearby GND pins. Remove unnecessary dangling stubs.
 
 ## Leads and Spacing
@@ -53,7 +53,7 @@ Verify the window, project, and page using [Connection and Environment](setup.md
 
 - For `schematic.placeNetLabel`, the anchor must lie on a wire; nearby text is not a connection. `listWires.line` is a flattened host encoding; every four values may describe one segment of a multi-segment wire. Confirm against valid source `LINE` data instead of treating it as one continuous polyline. After component rotation or mirroring, read actual pin endpoints again with `listPins`.
 
-- Before `schematic.modifyWire`, verify target wire and source. Preserve unrequested color, width, style, and NET state. Distinguish no NET property, empty NET, and non-empty NET. Pass `net:''` only to explicitly change an existing empty NET; do not add a net name to a wire that had no NET property. Use current help and readback for line-style values. After each wire and batch, check object, NET, LINE ID, endpoints, and style. Stop dependent writes if failure or recovery is unconfirmed.
+- Check the target wire and source before editing. Preserve unrelated styling and net attributes. Distinguish absent, empty, and named nets. Read back each wire and batch. Stop if the result is uncertain.
 
 - Use `schematic.modifyNetLabel`, `setWireNet`, `repairNet`, `dedupeWireNets`, and similar commands according to current help. Check label attachment, wire net, and original style after changes. A non-zero duplicate-property count means duplicates remain. `dedupeWireNets` rejects unsupported geometry or mixed styles; do not continue after a segment is dropped.
 
@@ -107,9 +107,9 @@ The example returns 0 for `planning` and 3 for `wiring` and `sheet`. The script 
 
 ## Command index
 
-| Task | Commands | Purpose |
+| Commands | When to use | What to verify |
 | --- | --- | --- |
-| Wire | `schematic.labelWire`, `schematic.linkWire`, `schematic.batchWire`, `schematic.drawWire` | Connect a pin to a named net, connect two pins, batch connections, or draw a specified path. `linkWire` requires exactly two pins. |
-| Net labels | `schematic.placeNetLabel` | Place a net label. Do not add a duplicate label over a segment already named by `drawWire`. |
-| Repair nets and labels | `schematic.setWireNet`, `schematic.modifyWire`, `schematic.dedupeWireNets`, `schematic.repairNet`, `schematic.listNetLabels`, `schematic.pruneFloatingLabels`, `schematic.fixNetLabels`, `schematic.modifyNetLabel`, `schematic.moveLabel` | Inspect or repair wire nets and labels. Read target objects first; if a write is uncertain, stop and check the drawing and netlist. |
-| Pins and no-connect | `schematic.connectPin`, `schematic.setPinNoConnect` | Connect an actual pin or mark no-connect. |
+| `schematic.drawWire`, `schematic.linkWire`, `schematic.batchWire`, `schematic.labelWire`, `schematic.connectPin` | Wire each area from the plan | Verify actual pins, wire endpoints, nets, and branches. |
+| `schematic.placeNetLabel`, `schematic.listNetLabels`, `schematic.modifyNetLabel`, `schematic.moveLabel` | Place, locate, or correct labels | Verify names, attachment, and legibility. |
+| `schematic.setWireNet`, `schematic.modifyWire`, `schematic.dedupeWireNets`, `schematic.repairNet`, `schematic.pruneFloatingLabels`, `schematic.fixNetLabels` | Repair a located wire, net, or label problem | Read existing state, then verify netlist, unaffected connections, and DRC. |
+| `schematic.setPinNoConnect` | Mark a confirmed no-connect pin | Verify the pin marker and net to rule out a missing wire. |

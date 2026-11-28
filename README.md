@@ -2,24 +2,27 @@
 
 [简体中文](README_ZH.md)
 
-## Three packages and installation
+## Updated AI guidance and checks
 
-| Package | Purpose and download | Install into |
-| --- | --- | --- |
-| EDA extension 0.21.22 `.eext` | [GitHub extension release](https://github.com/quhuii-lgtm/easyeda-aicommand/releases/tag/v0.21.22) or the [JLCEDA marketplace](https://jlc-ext.com/item/eda_gdqnxffl/ai-command-engine) | JLCEDA Professional |
-| Standalone bilingual skill 2026.11.24.1 | [Complete skill ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.24.1/ai-command-engine-skill_v2026.11.24.1_en-zh.zip) | Your AI tool's skill directory |
-| Portable AI companion plugin 0.1.0 | [Portable plugin ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.24.1/ai-command-engine-companion_v0.1.0_portable.zip) | An AI client with local plugin/skill import |
+This release contains standalone English/Chinese skill 2026.11.28.1 and portable AI companion plugin 0.1.1. Both embed skill version 2026.11.28.1. Shared files match byte-for-byte except the two portable entry points, which add links and explanations for the packaged collaboration policy.
 
-**Install the EDA extension first. For AI access, choose either the standalone skill or the AI companion plugin.** Marketplace installation does not install either AI ZIP, Node.js or proxy dependencies.
+Updated reading order and stage command indexes cover PCB rules before drawing, per-area DFM, using all board components as collision context for local placement, and optional autorouting. The four-layer outer-2-oz/inner-1-oz profile is a manufacturing-specific configuration example, not a universal board default. Historical independent blank-board evidence covers choosing, applying and save/reopen verification of that example; select profiles for the actual process.
 
-1. Install the EDA extension from the marketplace, or download `.eext` and use EDA's Advanced → Extension Manager → Import, then enable it and allow external interaction. Check the actual marketplace approval state.
-2. Standalone route: extract and install the complete `ai-command-engine/` folder in your AI tool's skill directory. Keep scripts, references and personal settings, then reload the skill.
-3. Companion route: extract and import the root using the client's supported local-plugin mechanism. A skill-only client can import the packaged `skills/` directories using its skill mechanism. Preserve existing global instructions. Merging the extra collaboration policy into unrelated tasks is a user choice.
-4. Use Node.js >=20.17.0 on the computer running EDA. Run `npm ci --omit=dev` in standalone `ai-command-engine/` or companion `skills/ai-command-engine/`. Use the complete included proxy rather than copying a generic `bridge/` script from the source repository.
-5. Ask AI to read the chosen skill and connection guide, start the proxy in the background, and verify the actual EDA instance, project and drawing with a read-only query before editing. On Windows follow the guide for `scripts/start-proxy.ps1` and use its returned endpoint. Do not terminate an existing shared bridge merely to check a package.
+### EDA compatibility boundary
 
-The companion plugin 0.1.0 is offline-package checked only; **installation in Codex, Claude, Kimi and OpenCode has not been tested**. Compatibility manifests do not establish working host installations. Its embedded skill version marker is 2026.11.22.3; the standalone skill is 2026.11.24.1. Shared runtime scripts and references match, while plugin entry points additionally load collaboration rules. Versions are managed separately.
+The current public EDA download is [v0.21.22](https://github.com/quhuii-lgtm/easyeda-aicommand/releases/tag/v0.21.22). Local candidate v0.21.23 is not published by this release. Updating AI files does not upgrade the EDA extension or enable candidate-only interfaces in v0.21.22.
 
-See the [first-install guide](https://github.com/quhuii-lgtm/easyeda-aicommand/blob/main/docs/QUICKSTART.md). SMT platform queries require separate credentials; ordinary drawing does not. Preserve personal settings, projects and in-flight tasks. File updates do not replace a running old proxy automatically. Marketplace approval/public versions can differ from GitHub.
+The reviewed v0.21.23 candidate adds designator-based BOM/placement-footprint checks and corrected Gerber clear-polarity geometry bounds that are absent from the reviewed v0.21.22 runtime. Other mentioned interfaces/parameters, including drillTargets, minimumSilkDrillGapMm, pcb.lookupDfmCoordinate and pcb.repairViaEndpoint, were not confirmed in either reviewed package. Do not assume installing the candidate provides them. Inspect the installed instance's help and actual response coverage before each dependent step; unsupported or unproven checks remain incomplete, never passing. Continue only independent authorized work.
 
-Standalone entry: [SKILL.md](ai-command-engine/SKILL.md). Companion source: [portable-plugin](portable-plugin/README.md).
+### Installation and verification scope
+
+Install the existing EDA extension first. Choose either the standalone skill or portable plugin, not both. Standalone: copy the complete ai-command-engine folder to your client's skill location. Portable: extract and use the client's supported local plugin mechanism, or its skill import for the packaged skills directories. Preserve existing instructions and personal settings.
+
+Use Node.js >=20.17.0 on the EDA computer. Run npm ci --omit=dev in standalone ai-command-engine/ or portable skills/ai-command-engine/. Ask AI to read the entry/setup guide, start the proxy in the background, then verify the actual instance/project with a read-only query before drawing. No global settings or running shared bridge are changed by this publication.
+
+Schematic and PCB stage regressions and local package/link checks are recorded separately from host acceptance. Installation in Codex, Claude, Kimi and OpenCode has not been tested. This release does not establish whole-board DRC or manufacturing acceptance, publish an .eext, or change a marketplace submission.
+
+## Downloads / 下载
+
+- [Standalone ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.28.1/ai-command-engine-skill_v2026.11.28.1_en-zh.zip)
+- [Portable ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.28.1/ai-command-engine-companion_v0.1.1_portable.zip)

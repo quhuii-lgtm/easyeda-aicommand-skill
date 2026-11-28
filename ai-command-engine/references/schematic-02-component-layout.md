@@ -1,6 +1,6 @@
 # Schematic 2 · Place and Arrange Components
 
-Verify the window, project, and page using [Connection and Environment](setup.md). Use `__help` in the target window for parameters, defaults, and results.
+Verify the window, project, and page using [Connection and Environment](setup.md). Use `__help` in the target window for parameters, defaults, results, and examples.
 
 ## Components and Footprints
 
@@ -38,16 +38,16 @@ Verify the window, project, and page using [Connection and Environment](setup.md
 
 - `schematic.placeDevice` places one component. When placing by part number for PCB transfer, the plugin checks same-number matches for a footprint association if the first match lacks one. An explicit library limits the search. An explicit device UUID selects that exact device. Before transfer, inspect the selected device, library, `footprintVerified`, and `pcbReady`. A symbol without a footprint can be placed with a warning. If creation or readback is abnormal, inspect the current project before proceeding. Use `schematic.getPlacementResourcesDiagnostic` for read-only checks of existing instances.
 
-- `schematic.modifyComponent` submits a complete properties object. Read existing project properties first and preserve custom `otherProperty` keys; do not overwrite project instances with library defaults.
+- Read project attributes before editing. Preserve existing custom values and verify target attributes and connectivity afterward.
 
 - `schematic.setAttribute` changes an existing attribute using current help. A target or parameter lookup failure is rejected before writing. Exceptions after invocation, waits, or unconfirmed readback must be treated as `partial:true`, `retryable:false`. Check the attribute and call state; do not replay directly.
 
-- `schematic.moveComponent` does not move existing wires. Use `schematic.autoLayout` to arrange an existing functional area. Constrain the target, run `dryRun`, and save before execution. Before moving components, `rewire` checks the affected pins. A missing target pin stops the operation. Unverified external pins leave the related components and wiring in place. Inspect skipped nets, skipped wires, and partial moves. On failure, check `error.cause.moved` and current state.
+- Check existing wires after moving parts. Preview and save before automatic placement. Verify affected pins and nets, and inspect skipped or partial results.
 
 ## Command index
 
-| Task | Commands | Purpose |
+| Commands | When to use | What to verify |
 | --- | --- | --- |
-| Place components | `schematic.placeDevice` | Check footprint resources and pin mapping after placement; successful placement does not mean it is ready for PCB transfer. |
-| Modify | `schematic.moveComponent`, `schematic.modifyComponent`, `schematic.setAttribute` | Move components or modify components and attributes. |
-| Resource checks and layout | `schematic.getPlacementResourcesDiagnostic`, `schematic.autoLayout`, `schematic.getAttributes` | Check resources, preview layout, and inspect attributes. |
+| `schematic.getPlacementResourcesDiagnostic`, `schematic.placeDevice` | Check resources and place components | Verify designators, pins, footprints, and assembly attributes. |
+| `schematic.moveComponent`, `schematic.autoLayout` | Move components or arrange a layout | Read back position, orientation, and affected wires and nets. |
+| `schematic.getAttributes`, `schematic.modifyComponent`, `schematic.setAttribute` | Read or edit component attributes | Compare target attributes, existing custom attributes, and connections. |

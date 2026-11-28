@@ -1,6 +1,6 @@
 # 原理图 4 · 整页验收与交付
 
-按[连接与环境](setup.md)确认窗口、工程和图页。具体参数、默认值和回包查目标窗口的 `__help`。
+按[连接与环境](setup.md)确认窗口、工程和图页。参数、默认值、回包和示例查目标窗口的 `__help`。
 
 ## 修改和批量操作
 
@@ -132,7 +132,7 @@
 
 ## 异常修复和宏
 
-- 先只读定位标签异常，再按情况用 `pruneFloatingLabels`、`fixNetLabels`、`repairNet` 或 `dedupeWireNets`。支持 `dryRun` 时先预览；`pruneFloatingLabels.dryRun` 省略时执行清理，`fixNetLabels.dryRun` 省略时只预览。修复后核对网表和 DRC。源码改写兜底不是普通修复前置，只有明确需要且已备份时使用。
+- 先只读定位标签或线网异常，再选对应修复指令。先查帮助确认预览是否需要显式开启。修后核对网表和 DRC。源码改写仅在明确需要且已有备份时使用。
 - `dedupeWireNets` 处理同一简单路径上位置、样式一致的重复标签。遇到 T 接、分支、与其他导线相接或需要选择保留位置时，先在 EDA 界面核对并处理。完成后核对导线、标签附着、网表及保存重开。
 - `macro` 仅组合已确定且中途无需判断的步骤；步骤结果键为 `steps`。遇到失败或未知写入时停止依赖步骤。需要根据读回决定下一步时，分开提交。
 
@@ -142,9 +142,9 @@
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 检查与保存 | `schematic.listWires`、`schematic.runDrc`、`schematic.getNetlist`、`schematic.save`、`schematic.exportPng` | 核对导线、规则、网络表，保存并查看图面。DRC 无错误不能单独证明连接正确。 |
-| 导出 | `schematic.exportBom`、`schematic.exportNetlist` | 导出 BOM 或网表。 |
-| 装配变体 BOM | `schematic.listAssemblyVariants`、`schematic.exportBom` | 先查变体名称或 ID，再指定导出。核对文件中的位号和数量。 |
-| 结构检查和删除 | `schematic.structuralAudit`, `schematic.runDrcDetailed`, `schematic.delete` | 检查结构和 DRC，必要时删除确认的对象。 |
+| `schematic.listWires`、`schematic.getNetlist`、`schematic.structuralAudit`、`schematic.runDrc`、`schematic.runDrcDetailed` | 局部复查或整页验收 | 核对实际线网、结构、告警明细及检查范围。 |
+| `schematic.save`、`schematic.exportPng` | 保存或留图面证据 | 核对目标页和修订，按交付范围保存重开。 |
+| `schematic.listAssemblyVariants`、`schematic.exportBom`、`schematic.exportNetlist` | 核对变体或导出交付文件 | 核对变体、BOM 位号和封装，以及最终网表。 |
+| `schematic.delete` | 删除已明确定位的图元 | 读回目标、剩余连接及非目标对象，按要求重开确认。 |

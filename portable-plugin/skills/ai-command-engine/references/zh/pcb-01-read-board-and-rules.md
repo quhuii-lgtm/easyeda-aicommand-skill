@@ -2,6 +2,33 @@
 
 具体参数、默认值、回包和示例以目标窗口的 `__help` 为准。
 
+<a id="pcb-rules-before-drawing"></a>
+## 开画前确定规则
+
+1. 根据项目资料确认目标 PCB、板厂工艺、层序、板厚、逐层铜厚和制造验收要求。关键要求缺失或冲突时，向需求方说明缺项和影响。每种层序和铜厚组合单独保存为具名方案。安全间距、导线各设一条通用默认。同一通用方案内只保留当前工艺的一套铜厚规则。经批准的项目专用规则作为非默认定义保留，并核对绑定。新层结构以匹配的 EDA 导出文件为底稿。
+2. 在「图层管理器 → 物理堆叠 → 导入」应用叠层，再在「设计 → 设计规则 → 导入配置」应用规则。项目需要专用网络、层或区域规则时，在目标板上完成绑定。将该板实际应用的配置文件随项目留存。
+3. 保存、关闭并重开目标 PCB，核对身份和项目专用绑定。按[建板检查](pcb-06-verify-and-save.md#pcb-stage-check)运行脚本，由插件读回铜层、物理叠层、实际规则及网络引用。检查通过后才允许摆件、布局、布线和铺铜。已有板读回符合批准的规则时可沿用。旧板规则需要调整时先备份并复核影响范围。
+
+需要用模板生成项目副本时，运行 node [generate-pcb-config.mjs](../../scripts/generate-pcb-config.mjs)，第一项传入新输出目录，第二项可传入已审定的修改 JSON。修改文件按 rules 或 stackup 列出要改的值，每项用 path 字符串数组指定现有键，用 value 提供同类型的新值。生成的变体仍须按前述步骤导入和读回验收。
+
+<a id="jlc-four-layer-dfm"></a>
+## 嘉立创四层板的制造检查
+
+适用于订单确认为 FR-4，顶、底各 2 oz，两个内层各 1 oz 的新板。下表为设计值。安规、载流、阻抗或原厂要求更严时采用较严值。铜厚、板厚、油墨、表面处理、贴装及分板方式以实际工艺为准。
+
+| 建板时设置 | 数值与核对方式 |
+| --- | --- |
+| 通用线宽、异网铜距和铜到边 | 四层均至少 0.20 mm 线宽及铜距。铜到锣边和内槽至少 0.30 mm。V 割另按订单条件。用原生规则约束支持的对象，单独核对各层、网络及区域的覆盖。 |
+| 过孔和钻孔 | 普通过孔孔径 0.30 mm，外径 0.60 mm。过孔孔边净距至少 0.30 mm，插件孔之间至少 0.45 mm。铜到非镀孔孔边预留 0.25 mm，过孔孔边到异网内层铜预留 0.20 mm。宿主不能分别设定时用实测几何补查。 |
+| 阻焊 | 普通焊盘双面扩展 0。保持测试点、盖油过孔和特殊开窗各自规则。2 oz 独立阻焊桥以焊盘间距 0.20 mm 预筛，再测 Gerber 实际开窗边到边。 |
+| 丝印和贴装 | 丝印线宽至少 0.15 mm，字高至少 1.00 mm，距开窗和孔优先留 0.20 mm。实配器件最大本体间距目标 0.30 mm，锣边贴片本体净距按大于 0.50 mm 预筛。 |
+
+- **套用方案。** 导入[物理叠层](../../examples/jlc-4layer-2-1-1-2oz-stackup.json)，再在「设计规则」左下角选择「嘉立创四层外2内1 DFM」。首次使用时导入[设计规则文件](../../examples/jlc-4layer-2-1-1-2oz-rules.json)，在空白新板把安全间距和导线各设为唯一的 2 oz 通用默认，再另存为具名方案。保持应用级全局默认。
+- **读回条件。** 按上文运行建板检查。顶层至底层铜厚为 0.070／0.035／0.035／0.070 mm，以厚度数值为准。核对两项默认规则及普通焊盘的双面阻焊。修改旧板阻焊时，比较双面开窗、其他制造层和铺铜绑定。
+- **工艺重点。** 密脚区用临时 Gerber 检查阻焊桥和开窗合并。普通钻孔避开铜焊盘和开窗。有意盘中孔记录用途并核对填孔、盖铜和实际钢网。其余按[阶段检查](pcb-06-verify-and-save.md#pcb-stage-check)和[生产文件要求](manufacturing-file-requirements.md)执行。
+
+[嘉立创硬板工艺能力](https://www.jlc.com/portal/vtechnology.html) · [嘉立创 SMT 工艺规范](https://www.jlc.com/portal/q7i64042.html) · [嘉立创 SMT DFM 说明](https://m.jlc.com/portal/server_guide_41516.html)
+
 ## 必须执行的操作顺序
 
 先明确是布局、局部修改、整板布线还是制造交付。只执行本轮及受影响内容，已有合格部分复用；未提供的工艺、机械或电气参数不猜测，只继续不依赖缺项的工作。
@@ -23,7 +50,7 @@
 
 | 可选功能 | 何时提示 | 选择后怎么做 |
 | --- | --- | --- |
-| 原理图功能区标记和高亮 | 目标 PCB 及其原理图关联已核实后，询问是否标记或定位功能区。 | 用 `pcb.getSchematicRegions` 读取成员和未匹配对象，包含锁定成员。用默认 `dryRun:true` 预览 `pcb.markSchematicRegions`；只有用户明确选择后才用 `dryRun:false` 执行，再读回、保存、关闭、重开并核对。`pcb.locateSchematicRegion` 只定位/高亮，不写入设计数据。 |
+| 原理图功能区标记和高亮 | 核实目标 PCB 及原理图关联后询问。 | 按[器件分组与布局](pcb-02-group-and-place.md)预览并核对成员和未匹配项。 |
 | 移动器件分组 | 仅在用户明确要求移动器件并已查看影响时使用。 | `pcb.groupBySchematicRegions` 会移动器件并创建分组，与功能区标记和高亮分开；不要默认调用。 |
 | 自动布线 | 本轮包含布线且布局、规则、受限通道已检查时，可提出采用自动布线。 | 默认选原生并明确目标网络。选 FreeRouting 或 KiRouting 时，再检查各自的输入格式、运行环境和选网条件，按[自动布线流程](pcb-04-autoroute-and-import.md)执行。 |
 | 密脚扇出 | 密脚焊盘或换层出口需要扇出，真实焊盘、网络、线宽、孔和障碍条件已明确时。 | 先出计划，核对可执行范围，再执行和检查；不选宏仍须满足必要的引出及连接要求。 |
@@ -94,7 +121,7 @@ S 表示信号，G 表示地，P 表示电源。
 
 ## 差分信号
 
-- 用 `knowledge.query` 的 `query: "USB"` 查询接口相关经验，再按具体标准、器件资料、板厂叠层和项目约束确定阻抗、间距、等长及参考面。
+- 用 `knowledge.query` 的 查询接口相关经验，再按具体标准、器件资料、板厂叠层和项目约束确定阻抗、间距、等长及参考面。
 - 知识库数值仅供初步规划；不得把单一接口的经验数值当作所有差分对的固定规则。
 - 完成后核对差分对规则、两根线的全程间距、长度差、参考面连续性和换层位置。
 
@@ -135,11 +162,11 @@ S 表示信号，G 表示地，P 表示电源。
 
 用 `pcb.listComponents`、`pcb.getComponentPads`、`pcb.listNets`、`pcb.listLayers` 读取现状。对象ID来自当前PCB，不从旧截图或其他工程套用。焊盘数组从1开始的索引与运行时ID分别核对。
 
-调用 `pcb.placePad`、`pcb.placeHole` 时，仅使用当前 `__help` 列出的目标元数据；命令注册表会对照当前焦点文档和工程验证，目标不符时在写入前拒绝，也不会切换页面。`pcb.placePad` 支持在顶层或底层放置独立圆形、长圆和矩形焊盘；不支持真椭圆，因为保存重开会将其变为圆形。可选 `padType` 默认为 `normal`，`test` 表示单个测试点；它不会自动选择网络、批量排布或避让测试点，需核对测试点制造导出。
-
-`pcb.placeVia` 的 `viaType` 可选 `0` 普通过孔或 `2` 单个缝合孔；`pcb.listVias` 可读类型，`pcb.modifyVia` 可修改类型。这些指令不提供自动批量布孔或避让。
+放置独立焊盘和安装孔时，按[布局指南](pcb-02-group-and-place.md)核对孔型和图元。
 
 ## 板框与图层
+
+物理层叠接口不可用时，从 EDA 图层管理器应用配置并保存重开核对。
 
 - `pcb.drawOutline` 使用左下角坐标和mil尺寸。重复建立板框前，先核对已有图元类型与ID。
 - `pcb.getCanvasOrigin` 读取画布原点相对数据原点的偏移，单位 mil；`pcb.setCanvasOrigin` 设置偏移，不移动设计图元。采用画布原点的制造导出坐标可能随之变化；修改后要核对制造坐标。
@@ -150,34 +177,10 @@ S 表示信号，G 表示地，P 表示电源。
 
 ### 设计规则和规则方案
 
-修改规则前先调用 `pcb.getDesignRules`。公开 getter 返回的分析子项为空时，将相应配置标为未覆盖；不要猜字段或数值。DRC 检查仍可使用。
-
-用默认 `dryRun:true` 的 `pcb.updateDesignRules` 预览；检查预览后才用 `dryRun:false` 执行。只修改 `configuration.config` 内明确指定的字段；外层 `name` 是宿主元数据，不可写入。网络/网络类绑定只更新现有条目并保留身份。网络类分配会同步现有成员，预览列出受影响项；同批明确指定的单网络值优先。写后读回；保存、关闭并重开 PCB 以确认持久性。结果不明时停止依赖操作，先检查当前规则。
-
-新增 TRACK 规则须提交完整的 `config.Physics.Track.<name>` 对象；可在同一更新请求中合并受支持的既有字段修改，具体路径和单位查 `__help`。`pcb.deleteTrackRule` 只删除当前 PCB 中源码匹配、无引用的非默认 TRACK 定义。它与删除应用级模板的 `pcb.deleteRuleConfiguration` 不同；先检查默认预览，再保存重开确认持久性。
-
-仅当逐字段源码证实数值表示差异时才报告 normalization，例如 SAFE 未选中的间距网格单元或已映射的 SOLDER/PASTE 扩展。这不是通用容差，也不表示全部规则都已映射或验证。
-
-规则方案命令管理应用级模板库。`list`、`get` 读取模板；`save` 将已有完整配置复制为模板，省略来源时复制当前 PCB 的完整配置；`rename`、`delete` 管理自定义模板。这些命令不调用默认方案设置接口；保存模板不等于应用到当前 PCB。需要确认板上或默认方案状态时单独读取，不从模板写入成功推断 SDK 的其他状态。写操作默认先以 `dryRun:true` 预览，核对后才执行；具体参数和字段查 `__help`。
-
-当前 PCB 配置另存和自定义模板复制已有验证；系统模板原始格式的复制仍未解决，不要先应用到 PCB 来暗中转换。默认模板名称无法读取时，即使模板内容验证成功，也须将默认状态列为未验证。
-
-等长容差的命名绑定也可能在保存时变成 `default`；当前数值保持，不证明以后仍固定绑定该名称。
-
-`Track:"default"` 表示跟随默认方案。宿主保存时可能把指向当前默认方案名称的绑定转成 `default`。不能保证以后切换默认方案时仍固定绑定原名称。`verified` 只确认即时读回，持久性须保存重开核对。
-
-| 命令 | 用途 |
-| --- | --- |
-| `pcb.getDesignRules`、`pcb.updateDesignRules`、`pcb.deleteTrackRule`、`pcb.listRuleConfigurations`、`pcb.getRuleConfiguration`、`pcb.saveRuleConfiguration`、`pcb.renameRuleConfiguration`、`pcb.deleteRuleConfiguration` | 读取、更新设计规则、删除符合条件的当前板 TRACK 定义，或管理应用级模板；写操作先预览。模板不会应用到当前 PCB。 |
-| `pcb.createNetClass`、`pcb.renameNetClass`、`pcb.deleteNetClass` | 建立、改名或删除网络类。 |
-| `pcb.listNetClasses` | 查看网络类。 |
-| `pcb.addNetToClass` | 将网络加入网络类；删除成员按当前帮助确认对应命令。 |
-| `pcb.createDiffPair`、`pcb.listDiffPairs` | 建立或查看差分对；删除命令按当前帮助确认。 |
-| `pcb.getNetRules` | 只读查看网络规则，例如线宽和间距。 |
-| `pcb.getNetLength`、`pcb.getNetInfo`、`pcb.getNetPrimitives` | 查看网络长度、详情和网络图元。 |
-| `pcb.highlightNet` | 高亮或取消高亮网络，辅助定位。 |
-
-网络类增删、改名和差分对配置均为写入。写入结果不明时停止后续相关写入，并先读回当前状态。规则读取可能保留 unknown；不能自行推断空选择器的继承关系。明确的网络自身规则只有在来源、SDK 所属类和规则值一致且结构属于已支持范围时才可确认。已读取规则只说明配置值，不证明宿主 DRC 实际判定或制造合格。
+- 先读当前板规则，再预览修改及影响范围。网络类修改可能影响成员。规则未读到或绑定不明时列为待核。
+- 预览确认后执行。写后读回，并按[保存与重开范围](pcb-06-verify-and-save.md#保存与重开范围)验证。规则结果不明时，先核对当前板再继续。
+- 保存具名方案只写入模板库。应用到目标板或设置全局默认分别核对。删除当前板规则前确认它是非默认项且无人引用。系统模板无法直接复制时保留现状。
+- 导线或等长容差保存后若显示为默认引用，按跟随当前默认处理。只有源码逐项支持时才认可数值表示差异。配置读回和规则实际执行分别判定。
 
 ## 网络查询与交叉定位
 
@@ -185,14 +188,14 @@ S 表示信号，G 表示地，P 表示电源。
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 查看现状 | `pcb.listComponents`、`pcb.getComponentPads`、`pcb.listNets`、`pcb.listLayers` | 查看器件、焊盘、网络和图层。 |
-| 设计规则和规则方案 | `pcb.getDesignRules`、`pcb.updateDesignRules`、`pcb.deleteTrackRule`、`pcb.listRuleConfigurations`、`pcb.getRuleConfiguration`、`pcb.saveRuleConfiguration`、`pcb.renameRuleConfiguration`、`pcb.deleteRuleConfiguration` | 读取或更新指定字段、删除符合条件的当前板 TRACK 定义，或管理应用级模板；写操作先预览，模板不会应用到当前 PCB。 |
-| 网络类、差分与等长组 | `pcb.createDiffPair`、`pcb.listDiffPairs`、`pcb.deleteDiffPair`、`pcb.createNetClass`、`pcb.listNetClasses`、`pcb.addNetToClass`、`pcb.removeNetFromClass`、`pcb.deleteNetClass`、`pcb.renameNetClass`、`pcb.createEqualLengthGroup`、`pcb.listEqualLengthGroups`、`pcb.renameEqualLengthGroup`、`pcb.deleteEqualLengthGroup`、`pcb.addNetToEqualLengthGroup`、`pcb.removeNetFromEqualLengthGroup` | 管理网络分组、差分对和等长组。删除网络类不承诺恢复此前的网络颜色；修改前确认目标。 |
-| 焊盘对组 | `pcb.listPadPairGroups`、`pcb.createPadPairGroup`、`pcb.renamePadPairGroup`、`pcb.deletePadPairGroup`、`pcb.addPadsToPadPairGroup`、`pcb.removePadsFromPadPairGroup`、`pcb.getPadPairGroupMinWireLengths` | 先核对焊盘引用并读取现有组，再创建或修改目标组并读回。焊盘对组不会布线或验证焊盘的电气连接；主机报告的最短导线长度单位未知，不能作为布线验收。参数查 `__help`。 |
-| 图层和层叠 | `pcb.getCurrentLayer`、`pcb.selectLayer`、`pcb.setCopperLayers`、`pcb.setLayerVisible`、`pcb.setLayerLocked`、`pcb.listStackingConfigs`、`pcb.getStackingConfig`、`pcb.applyStackingConfig`、`pcb.saveStackingConfig`、`pcb.renameStackingConfig`、`pcb.deleteStackingConfig`、`pcb.setDefaultStackingConfig`、`pcb.addCustomLayer`、`pcb.removeCustomLayer`、`pcb.modifyLayer`、`pcb.setPcbType` | 查询或设置当前层、铜层数、图层和层叠。EDA 4.1.78 已确认 `pcb.getCurrentLayer`、全部层叠配置命令及实时 DRC 命令会拒绝执行，提示需要 EDA 4.2；不要将拒绝视为功能通过。 |
-| 选择与定位 | `pcb.getSelection`、`pcb.select`、`pcb.clearSelection`、`pcb.crossProbe`、`pcb.getPrimitivesInRegion`、`pcb.getPrimitiveAtPoint` | 查询选择、交叉定位或按区域和坐标查找图元。 |
-| 板框与同步 | `pcb.drawOutline`, `pcb.importChanges` | 建立板框。原理图同步由用户在 EDA 确认。 |
-| 过孔与测试焊盘 | `pcb.placeVia`、`pcb.listVias`、`pcb.modifyVia`、`pcb.placePad` | 需要时放置单个缝合孔或标记单个独立测试点。`pcb.placePad` 支持长圆焊盘，不支持真椭圆。不会自动批量选网、排布或避让。核对源码属性和测试点制造导出。 |
-| 画布原点 | `pcb.getCanvasOrigin`、`pcb.setCanvasOrigin` | 读取或设置画布偏移，不移动图元；修改后复核采用画布原点的制造坐标。 |
+| `pcb.listComponents`、`pcb.getComponentPads`、`pcb.listNets`、`pcb.listLayers`、`pcb.getNetRules` | 读取目标板现状 | 确认板卡、实际焊盘、网络、启用层与生效规则。 |
+| `pcb.getDesignRules`、`pcb.updateDesignRules`、`pcb.deleteTrackRule` | 读回或调整当前板规则 | 先核对影响范围，写后检查数值、绑定和持久性。 |
+| `pcb.listRuleConfigurations`、`pcb.getRuleConfiguration`、`pcb.saveRuleConfiguration`、`pcb.renameRuleConfiguration`、`pcb.deleteRuleConfiguration` | 管理具名规则方案 | 分别确认方案内容、当前板生效状态和新建板默认。 |
+| `pcb.createNetClass`、`pcb.listNetClasses`、`pcb.addNetToClass`、`pcb.removeNetFromClass`、`pcb.deleteNetClass`、`pcb.renameNetClass` | 配置网络类 | 核对成员、有效绑定和非目标变化。 |
+| `pcb.createDiffPair`、`pcb.listDiffPairs`、`pcb.deleteDiffPair`、`pcb.createEqualLengthGroup`、`pcb.listEqualLengthGroups`、`pcb.renameEqualLengthGroup`、`pcb.deleteEqualLengthGroup`、`pcb.addNetToEqualLengthGroup`、`pcb.removeNetFromEqualLengthGroup` | 配置差分对或等长组 | 核对成员、规则、层与容差。 |
+| `pcb.listPadPairGroups`、`pcb.createPadPairGroup`、`pcb.renamePadPairGroup`、`pcb.deletePadPairGroup`、`pcb.addPadsToPadPairGroup`、`pcb.removePadsFromPadPairGroup`、`pcb.getPadPairGroupMinWireLengths` | 配置及查询焊盘对组 | 核对实际脚位和组成员，长度结果核实单位后再使用。 |
+| `pcb.getCurrentLayer`、`pcb.selectLayer`、`pcb.setCopperLayers`、`pcb.setLayerVisible`、`pcb.setLayerLocked`、`pcb.listStackingConfigs`、`pcb.getStackingConfig`、`pcb.applyStackingConfig`、`pcb.saveStackingConfig`、`pcb.renameStackingConfig`、`pcb.deleteStackingConfig`、`pcb.setDefaultStackingConfig`、`pcb.addCustomLayer`、`pcb.removeCustomLayer`、`pcb.modifyLayer`、`pcb.setPcbType` | 设定层与叠层 | 核对实际层序、用途、物理厚度和作用范围。 |
+| `pcb.getSelection`、`pcb.select`、`pcb.clearSelection`、`pcb.crossProbe`、`pcb.getPrimitivesInRegion`、`pcb.getPrimitiveAtPoint` | 交叉定位或核对对象 | 确认工程、板卡和对象身份。 |
+| `pcb.drawOutline`、`pcb.getCanvasOrigin`、`pcb.setCanvasOrigin` | 建板框或维护原点 | 核对实际轮廓、尺寸和制造坐标。 |

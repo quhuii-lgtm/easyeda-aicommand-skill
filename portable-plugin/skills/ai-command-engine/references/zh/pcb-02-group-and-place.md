@@ -95,8 +95,8 @@
 ### 原生自动布局
 
 - `pcb.nativeAutoLayout` 是可选的 EDA 原生布局，用户选择后再用。
-- 默认 `dryRun:true` 只读统计，不预览器件位置。
-- `dryRun:false` 会移动全部未锁定器件，锁定器件保持不动。
+- 原生布局的预检只统计对象，不预览器件位置。
+- 执行会移动未锁定器件。先核对目标范围和锁定件。
 - 已有线路可能断接；只有明确允许移动线路关联器件时才传 `allowRoutedMovement:true`，随后复查连通性。
 - 读回移动和失败器件 ID、源码，再检查焊盘、布局、连通性、DRC 和持久性。
 
@@ -105,7 +105,7 @@
 - `pcb.getElectricalPlacementPlan` 按明确的可移动器件，以及由器件和焊盘 ID 或编号标识的真实端点距离限制，生成只读平移计划；参数细节查 `__help`。
 - 逐条检查约束和移动清单；未满足的距离逐条报告，不执行未满足计划。
 - 搜索耗尽但已有可行解时不称为最优；PCB 身份或源码变化会使旧计划失效。
-- 用 `pcb.applyElectricalPlacement` 默认 `dryRun:true` 预览，经核对后以 `dryRun:false` 执行。
+- 用 `pcb.applyElectricalPlacement` 预览并核对约束和对象后，再执行原计划。
 - 写入结果未知时先检查任务和 PCB，不重发。
 - 执行后读回真实焊盘及非目标器件，再试布线、运行 DRC、保存、重开并读回。
 - 当前仅支持唯一零旋转、无圆角矩形板框和受支持的焊盘包围框；不完整检查 courtyard、凹形板框或装配完整性，焊盘距离也不证明回流路径或 EMI 性能。
@@ -115,8 +115,8 @@
 这些指令使用当前 PCB 所关联原理图中的功能框，只标记或定位/高亮功能区，不移动器件。
 
 1. 打开目标 PCB，调用 `pcb.getSchematicRegions` 读取功能区成员和未匹配对象；核对时包含锁定成员。
-2. 调用默认 `dryRun:true` 的 `pcb.markSchematicRegions` 预览标记，并检查功能区和成员。
-3. 只有用户明确同意后，才用 `dryRun:false` 调用 `pcb.markSchematicRegions` 执行。读回结果，再保存、关闭、重开并核对标记。
+2. 用 `pcb.markSchematicRegions` 预览标记并核对成员。
+3. 获准后执行。读回结果，再保存重开确认标记。
 4. 用 `pcb.locateSchematicRegion(regionId)` 定位/高亮功能区。此指令不写入设计数据。
 
 菜单项为“标记功能区（不移动元件）…”和“定位／高亮功能区…”。这与会移动器件的 `pcb.groupBySchematicRegions` 分开；不要默认调用。完整参数和回包以 `__help` 为准。
@@ -152,10 +152,9 @@ PCB 有变化或预览过期时，重新核对当前板并重新预览。结果�
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 原理图功能区标记和高亮 | `pcb.getSchematicRegions`、`pcb.markSchematicRegions`、`pcb.locateSchematicRegion` | 读取功能区成员；预览标记（默认 `dryRun:true`）；明确授权后执行（`dryRun:false`）；或只定位/高亮，不写设计数据。 |
-| 摆放与板框 | `pcb.moveComponent`、`pcb.checkPlacement`、`pcb.drawOutline` | 移动器件、检查布局间距和建立板框。 |
-| 原生自动布局 | `pcb.nativeAutoLayout` | 可选只读统计或执行 EDA 原生布局；锁定器件保持不动，之后读回并复查连接。 |
-| 焊盘距离约束布局 | `pcb.getElectricalPlacementPlan`、`pcb.applyElectricalPlacement` | 按明确焊盘和距离限制生成只读计划，再预览并执行指定局部平移。 |
-| 移动器件分组和恢复 | `pcb.groupBySchematicRegions`, `pcb.sourceRollback` | 仅在明确选择后移动器件创建分组；恢复前核对目标及备份。 |
+| `pcb.getSchematicRegions`、`pcb.markSchematicRegions`、`pcb.locateSchematicRegion` | 标记或定位原理图功能区 | 核对成员、未匹配项和实际位置。 |
+| `pcb.moveComponent`、`pcb.checkPlacement` | 摆放、微调和检查器件 | 读回位置、方向和焊盘，核对装配间距及出口。 |
+| `pcb.nativeAutoLayout`、`pcb.getElectricalPlacementPlan`、`pcb.applyElectricalPlacement` | 选用原生或按焊盘约束布局 | 核对预览范围、锁定件、实际坐标和局部 DFM。 |
+| `pcb.groupBySchematicRegions` | 获准移动器件分组时 | 核对实际移动、分组成员和非目标器件。 |

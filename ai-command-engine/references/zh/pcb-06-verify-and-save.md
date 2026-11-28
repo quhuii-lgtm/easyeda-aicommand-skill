@@ -5,20 +5,36 @@
 <a id="pcb-stage-check"></a>
 ## PCB 分阶段检查
 
-每到当前任务涉及的节点，读取当前板后运行 `node <技能目录>/scripts/check-pcb-stage.mjs <检查配置.json>`，将标准输出保留为 JSON 报告。文件路径相对配置文件。接口参数先查目标窗口的 `__help`。
+每到当前任务涉及的节点，读取当前板后运行 `node <技能目录>/scripts/check-pcb-stage.mjs <检查配置.json>`，保留 JSON 报告。文件路径相对配置文件。接口参数先查目标窗口的 `__help`。
+
+**建板检查。** 保存重开后，配置 `stage: "setup"`、`proxyUrl`、`instanceId`、`projectUuid`、`docUuid`、`rulesFile`、`stackupFile` 和 `process.source`。两份文件填写本板批准的原生规则和叠层。脚本核对启用的铜层及其用途、物理叠层、规则定义和绑定。只有目标和修订一致且结果为 `pass` 时，才开始画板。
+
+项目有专用规则时，把定义写入 `rulesFile`，安全间距和导线各保留一个通用默认。已批准的专用网络绑定用 `process.expectedRulesFile`，内容为 `{name, scope:{configuration,netRules}}`。如有专用区域或其他源码绑定，再用 `process.expectedRuleBindingsSource` 提供同一 PCB 已核准的保存源码。先按项目要求核对涉及的网络、图层和区域，再保存对照。出现未知或缺少对照的绑定时，定位具体对象并补查；源码匹配能证明绑定记录一致，区域几何和实际作用范围仍按项目核对。
 
 | `stage` | 运行时机与输入 |
 | --- | --- |
-| `placement` | 各功能区摆放或移件后、该区布线前。`placementFile` 使用摆放脚本输入，写入当前板修订。量本体间距、板边和槽边，核对相邻器件和装配空间。密脚器件用 `manufacturing.exportTemporary: true` 或同版 Gerber 检查阻焊桥和开窗合并。 |
+| `placement` | 各功能区摆放或移件后、该区布线前。`placementFile` 使用摆放脚本输入，写入当前板修订。`components` 保留全板器件，以检查跨区碰撞。`moves` 仅填本区位号及其读回位置和朝向，限定检查对象。量本体间距、板边和槽边，核对相邻器件和装配空间。密脚器件用 `manufacturing.exportTemporary: true` 或同版 Gerber 检查阻焊桥和开窗合并。 |
 | `routing` | 每批走线、改线、补孔后，以及各功能区布线完成后。`routing` 填 `pcb.reviewLocalRouting` 的区域或网络。查线宽、铜间距、孔径、孔环、孔距、铜到板边或槽边，以及跨区接口。附近有过孔、裸露焊盘或密脚焊盘受到影响时，用当前 Gerber 和钻孔文件复查阻焊及锡膏开口。对照修改前的全板连接和 DRC。 |
 | `repour` | 每次实际重铺后。`copper` 按需填 `[{primitiveId,sections:[{id,start,end,minimumMm}]}]`。截面端点单位为 mil，最小宽度单位为 mm。核对关键电源地实铜和新增断接。 |
 | `manufacturing` | 最终 Gerber、钻孔、BOM 和贴片坐标导出后，交付前。`manufacturing` 内提供 `gerber`、`revision`、`object`。有对应资料时提供 `stencil` 及 `assembly` 的 `bom`、`placement`、`assignment` 和实配尺寸。 |
 
 配置共用字段为 `proxyUrl`、`instanceId`、`projectUuid`、`docUuid` 和 `stage`。`process.source` 填本次工艺确认来源。`process.pcbDfm` 使用当前 `pcb.runDfm` 的板材、板厚和铜厚参数。`process.minimumViaHoleGapMm` 和 `process.minimumMaskBridgeMm` 使用本次确认的孔边净距和开窗桥宽。只选适用订单的数值。保存临时 Gerber 可指定 `manufacturing.saveTemporaryAs`，需使用新文件名。
 
+- 填 `expectedRevision` 可识别过期输入。核对叠层和规则作用范围时，`process.profile` 提供 `pcb.checkManufacturingProfile` 的参数文件。`process.expectedRulesFile` 提供已核定的 `{name, scope:{configuration,netRules}}`。同名方案仍须比较实际配置和绑定。普通过孔铜环设计阈值用 `process.minimumViaAnnularRingMm`。
+- 老板修改规则时用 `process.beforeRuleChangeSource` 提供改前源码，核对各铜区的原始规则绑定。字段缺省与显式默认须区分。制造层差异另用前后 Gerber 对照。
+- 布局输入用 `requireAssemblyEnvelopes: true` 核对包络。`board.assemblyKeepouts` 每项为 `{name, side, polygon}`，`side` 为 `top`、`bottom` 或 `both`，空数组表示已确认无禁放区。`envelopes.leads`、`envelopes.access` 与本体使用相同的最大尺寸、料号、来源和偏移字段。底面偏移先换算到器件在板上的局部轴。不适用时明确填 `applicable:false` 和依据。
+- 出包提供 `saveReadbackFile`。对同一保存修订登记 `manufacturing.gerberSha256` 及已有 `manufacturing.fingerprints`（`bom`、`placement`、`assignment`、`stencil`）。指定孔用 `manufacturing.drillTargets`，字段查 `dfm.inspectManufacturingFiles` 帮助。DRC 明细、制造结果和丝印检查均注明修订。实际规则覆盖、报告条目和几何缺项保留待核。
+- 已安装的 `dfm.inspectManufacturingFiles` 帮助列出 `minimumSilkDrillGapMm` 时，填写 `process.minimumSilkDrillGapMm`，用实际双面 Gerber 检查丝印到圆形 PTH、NPTH 的净距。保留几何上下界。槽孔和无法归属的丝印源对象继续补查。
+
 每个功能区用名称、板上范围和相关位号或网络标识。检查覆盖区边界及可能影响本区的相邻图元。只能运行整板命令的项目，从整板结果定位到本区，并在报告中注明覆盖范围。多个功能区可共用一次整板读回，逐区保存摆放和布线的结果与板卡修订。
 
-报告的 `fail` 列出已发现问题，`incomplete` 列出待核项。影响该区布线或交付的问题处理后，复跑对应检查。报告过期时重新运行。布局干涉、合并开窗、特殊孔、全层孔到铜、整区最窄铜颈、孤岛和实铜连通按报告缺项补证。载流、温升、阻抗和回流按项目电气要求验收。
+用插件读回本区和边界，再运行阶段脚本。脚本已经调用的插件检查直接复用报告。逐区记录阶段、PCB 修订、检查位置、依据和最终结论。
+
+- **通过。** 适用必检项有通过证据。脚本缺项可用同一修订的实际 Gerber、钻孔、图面或读回补证，并记录方法与结果。确认不适用时写明依据。
+- **返工。** 证据确认本区违反已批准的要求。AI 在授权范围内修复，按新修订复跑受影响的检查。
+- **待核。** 缺证据、证据矛盾或需要工艺取舍。先补查，只有需要决定例外或改动超出授权时才请需求方判断。影响后续布线或交付的待核项解决后再放行。
+
+布局干涉、合并开窗、特殊孔、全层孔到铜、整区最窄铜颈、孤岛和实铜连通按缺项补证。载流、温升、阻抗和回流按项目电气要求验收。
 
 ## 修改前后比较
 
@@ -73,11 +89,9 @@
 
 ### 判读 DRC 结果
 
-`pcb.runDrc.violations` 保留原生结果树。`pcb.runDrcDetailed.violations` 列出逐条违规，`rawResult` 保留完整原生结果树。统计按叶项区分严重性，未知项或返回分支不完整时不能当作通过。`passed` 只表示本次 API 调用未列出违规，不证明全部规则或制造要求均已通过。字段和参数以 `__help` 为准。
+用 `pcb.getRevision` 核对报告的 PCB 和规则修订。结果过期或身份不清时重跑。用 `pcb.runDrcDetailed` 按对象、网络、规则和图层检查逐条明细。返回不完整或规则覆盖未知时，列为待核。
 
-对可识别的原生详细结果叶项，`xMil`、`yMil` 单位为 mil，基于数据原点（`coordinateUnit:"mil"`、`coordinateBasis:"data-origin"`）。使用这些坐标时不叠加画布原点偏移。原始 `x`、`y` 和完整原始树仍保留。未识别结构的叶项没有 mil 坐标，列为无法按坐标定位。此映射来自已观察到的原生结构，不代表官方 API 对所有结果都保证单位。
-
-按坐标缩放画面仍有限制：公开缩放接口可能返回成功而实际视野不变，必须核对画面，不能仅凭回包判定位成功。可按违规对象 ID 使用 `pcb.select` 辅助查找；选择不代替缩放定位，也不移动图元。
+报告明确给出数据原点的 mil 坐标时，直接按该坐标定位。按坐标缩放返回成功后仍须核对画面。必要时按对象 ID 选中辅助查找。
 
 ### 保存与重开范围
 
@@ -88,15 +102,9 @@
 
 ### 从源备份恢复单个 PCB
 
-对难以重建的多对象修改，可先用 `pcb.sourceCheckpoint` 创建并核验源码检查点。它不修改或保存 PCB。确认 `verified:true` 并查看回包中的存储位置；代理文件栈每工程保留最近 5 份，离线时回退到扩展存储单槽，可能覆盖前一份备份。
+多对象修改前用 `pcb.sourceCheckpoint` 建立并核验检查点，确认备份位置。代理或扩展存储的保留方式以当前帮助为准。
 
-`pcb.sourceRollback` 仅用于用户明确授权的单个 PCB 恢复。`verifyPersistence` 默认 `true`，参数以 `__help` 为准。不要依赖该命令恢复复杂实填铜皮：实填对象可能缺失，重铺后也可能改变铜形；复杂铺铜板的恢复尚未通过。
-
-1. 将恢复后的完整源与指定备份比较。
-2. 确认回包为 `saved:true`。
-3. 确认目标 PCB 页已关闭，再重开该 PCB 并再次比较完整源。
-
-若 `saved:false` 或未重开复核，不得报告持久恢复。结果不明时停止依赖操作并检查当前 PCB。整工程 `module.restoreFile` 属于独立的合并导入流程，仍是仅导入 metadata 且 `contentVerified:false`，不能证明完整源已恢复。
+只在明确授权下用 `pcb.sourceRollback` 恢复指定 PCB。比较恢复内容，确认保存、关页、重开后再核对完整源码。结果不明先查目标板。复杂实填铜皮需单独验证恢复能力。工程归档合并导入只能证明导入状态，无法证明内容已完整恢复。
 
 ### 验收结果怎么报
 
@@ -110,92 +118,25 @@
 
 ## DRC之后执行DFM
 
-本节用于制造交付；布局或普通局部任务不要求顺带下单。整板完整DRC通过后，按本次拟下单工艺执行PCB DFM及适用的SMT制造装配检查。
-从技能入口直接选读DFM命令说明，核对当前版本、参数与覆盖限制。
-
-- 核对目标PCB、保存版本、板材、板厚、铜厚、层叠及装配工艺。
-- 对照图纸、检查输入和拟下单工艺，记录差异与处理结果。
-- 核对返回的完整性、逐项结果和覆盖范围，不能只看API成功。
-- 工具跳过、不支持或近似处理的必要内容，用适用方法补查并保留依据。
-- 不支持的工艺不能改填为工具支持的默认工艺来取得通过。
-- 修复后重新检查，最终提交版本保留完整DRC与适用DFM结果。
-- 需要厂商解析才能完成的检查，先导出检查文件并按已有授权上传。
-- 解析通过前不提交订单。
-
-返回报告版本、输入工艺、逐项结果、补查依据及未解决事项，供项目阶段验收使用。
-工具覆盖范围内通过不能代替全部制造要求通过。
-
-## 检查、保存和生产导出
-
-- 用 `pcb.getRevision` 核对旧 DRC 报告的板卡和规则修订。已失效或无法确认时重跑 DRC。
-- 先备份并读回预期改动，再使用 `pcb.save` 的重开验证。分别看保存是否获确认，以及重开后的内容对照。
-- 用 `pcb.reviewLocalRouting` 检查局部走线/圆弧接触候选，以及对支持焊盘形状和过孔的已知同层间距估算。未分配网络对象的距离单独列出，不作为已确认的异网违规。查看覆盖范围和读取状态；完整电气连通与铜皮孤岛证明尚未实现，不归因于EDA。
-- 用 `pcb.reviewCopperShape` 检查指定铜区和所选截面。截面宽度不代表全区最窄处；锐角候选仅限外轮廓的直线相接角。不能据此推断全区最窄铜颈、电气连通或孤岛。
-- DFM 的生产丝印、焊盘用途证据和焊盘几何间距分别判读。
-
-按[PCB完成检查](pcb-06-verify-and-save.md#完成检查)统一执行验收表、保存重开范围及结果格式。布局、布线、机械、电气和制造分别判断；本节不是每次局部修改都必须完成制造检查的要求。
-
-1. `pcb.runDrcDetailed` 用具体对象、网络、规则和图层定位问题，不只看总数。
-2. `pcb.runDfm`、`pcb.runSmtDfm`、`pcb.checkManufacturingProfile` 按任务使用。参数档案需有来源，真实板厂叠层、计算和订单分别核对。
-3. `pcb.save` 后按上述统一范围核对；整板正式交付及要求持久性验证的改动，关闭重开受影响PCB并比较关键内容和非目标对象。
-4. 按任务导出Gerber、BOM、坐标或网表，并按[生产文件操作要求](manufacturing-file-requirements.md)核对单位、层、孔和器件信息。
-
-DRC通过、制造图形检查和生产订单一致性是不同结论。具体设计未提供生产资料时，不由插件补猜板厚、铜厚、Dk或阻抗参数。
+制造交付时，先确认最终板的完整 DRC。再按已确认的板材、板厚、铜厚和装配工艺运行 PCB DFM 与适用的 SMT DFM。工艺不明确时先确认。检查逐项明细和覆盖范围，对跳过、近似或缺数据的必要项目补证。返工后用新修订重查。局部任务仍按[分阶段检查](#pcb-stage-check)验收。
 
 ## 下单工艺检查与制造参数
 
-### 嘉立创下单检查
+1. 按[生产文件操作要求](manufacturing-file-requirements.md)核对同一保存修订的 Gerber、钻孔、BOM、贴片坐标和实际钢网。SMT 检查使用确认的机贴位号，逐项匹配板面、原点、方向和封装。封装不一致或缺失时保留待核。
+2. 复核阻焊桥、合并开窗、器件与板边、丝印、钻孔与锡膏相交以及邮票孔。用 `dfm.inspectManufacturingFiles` 核对实际输出。不确定的间距也要复核。核对指定孔时用制造文件坐标，区分设计锡膏层与随单钢网。不把同网间距、铜层估算或几何近似当作未覆盖项目的证据。
+3. 保留厂方报告原条目。按目标单板原点换算坐标后，用 `pcb.lookupDfmCoordinate` 找候选并在制造图形中核实。
+4. `pcb.checkManufacturingProfile` 用于核对板厂叠层、设计规则和订单。核对真实订单、名义与成品板厚。涉及阻抗时附计算记录及网络与铜层映射。缺证据的项目保留待核。仅在已授权范围内上传，厂方解析通过后才可进入订单提交。
 
-`pcb.runDfm` 检查 PCB 工艺，`pcb.runSmtDfm` 检查 SMT 贴装，`pcb.checkSameNetPadSpacing` 单独检查同网焊盘间距。三个入口位于 PCB 页的「AI 指令引擎」菜单，与命令共用检查处理和结果汇总。检查不会自动修图、保存、上传或下单。
+本地 DFM 的通过结论只覆盖已完成的检查。PCB DRC、制造几何与订单一致性分别记录。若当前宿主不支持实时 DRC，使用可用的整板 DRC 并记录覆盖范围。
 
-SMT DFM 使用已核对的机贴位号。检查最终单板或拼板文件时，用 `dfm.inspectManufacturingFiles` 读取配套 Gerber、钻孔、机贴 BOM 和坐标。核对阻焊桥、本体与板边间距、钻孔与锡膏开口相交、邮票孔候选。区分设计锡膏层和实际钢网，并补查报告列出的缺项。
-
-下单铜重由用户按本次订单明确提供。先确认目标窗口帮助支持所需字段。铜重只用于 PCB DFM。
-
-PCB DFM 覆盖 18 项，SMT DFM 覆盖 7 项，同网间距命令覆盖 1 项。回包的 `data` 包含 `results`、`expectedCount`、`issues`、`coverage`、`documentUuid`、`checkType`、`inputs`、`timestamp`、`upstream` 及汇总状态。只有 `complete:true` 且 `passed:true` 才能报告该命令覆盖范围内通过。`ok:true` 只表示处理器返回成功；`upstreamPassed` 是兼容字段，不代表嘉立创在线服务已通过。
-
-输入不全、读取失败或必要数据使用回退/推断值时，检查必须是不完整。应同时检查 `coverage`、`issues` 和 `upstream`，不能只看 `passed` 或问题数量。源铜厚报告与 DFM 判定分开；图纸铜厚不一致、物理层记录缺失或无法解析，不自动构成 DFM 失败，也不能据此判断铜重命中。
-
-这些命令复用本地工艺参数表与几何算法，不是嘉立创网站实时同步的全量检查，也不是生产放行。现有几何近似包括：线间距只计算 `Line` 正间隙，不覆盖接触、重叠、`Arc` 或 `Polyline`；长圆及不等边焊环按最大轴近似；同网焊盘间距按胶囊体和内接圆近似。有效铜层数量使用铜图元启发式，器件类别可能按名称识别，定位 ID 可能由列表索引辅助匹配。报告中的位置仅用于辅助查看，命令不自动修复图纸。
-
-菜单可显示逐项结果和问题位置，并由用户选择导出 TXT 或 JSON。AI 命令不弹保存窗口，也不清日志或自动写报告。定位前确认当前 PCB 与报告目标一致；不能把另一块板的坐标用于定位。
-
-### 制造参数、订单和规则核对
-
-`pcb.checkManufacturingProfile` 只读比较调用方提供的 JSON `profile` 与当前 PCB 可读规则，不保存参数、不改板、不下单。用文件内容传入 `profile`；不要把它写进工程描述，也不要声称扩展配置随工程保存。
-
-准备板厂叠层、下单选项和真实订单确认。有阻抗要求时，提供实际计算记录及网络与 EDA 铜层的映射。按帮助填写制造参数。没有证据时保留未知，区分名义板厚与成品板厚。
-
-逐项核对匹配、不匹配、未知和不适用。只报告证据覆盖范围内的匹配。物理层读数和顺序只作来源证据，不能确认实际制造叠层或订单。
-
-官方资料：[嘉立创阻抗与叠层说明](https://jlcpcb.com/impedance)、[嘉立创阻抗计算器](https://jlcpcb.com/pcb-impedance-calculator)。配置选择器格式参考[官方规则选择器说明](https://github.com/easyeda/easyeda-format-skill/blob/main/primitives/PCB/rule_selector.md)。资料定义本身不证明当前宿主采用方式或生产合格。
-
-## 网络与生产导出
-
-| 命令 | 输出或用途 | 判读限制 |
-| --- | --- | --- |
-| `pcb.exportDsn` | 导出自动布线输入 DSN；在支持的版本中也返回与 DSN 对应的 `routeBaseline`。 | 保留原返回对象和实际送交服务的 DSN；不证明规则完整。 |
-| `pcb.exportNetlist` | 导出当前 PCB 网络表。 | 导出成功不等于网络连接正确；对照目标板和网络来源。 |
-| `pcb.exportGerber` | 导出制造 Gerber 数据，返回内容按当前帮助处理。 | 必须核对图层、孔、板框及文件完整性；导出成功不代表生产验收。 |
-| `pcb.exportPickPlace` | 导出贴片坐标数据。 | 需核对器件、单位、坐标原点和方向；导出成功不代表贴装数据已验收。 |
-| `pcb.autoRouteGetResult` | 取回服务原始 SES 文件名和 Base64。 | 只读，不等于已导入或已保存。 |
-
-生产导出由调用方按返回格式解码或保存；核实当前帮助中的编码、内容和文件字段。逐项检查导出完整性以及工程与目标制造设置是否一致。文件存在、Base64 可解码或布线服务成功都不能替代文件内容检查、PCB DRC、制造审核或实际订单确认。
-
-## EDA 版本限制
-
-EDA 4.1.78 对以下入口有明确的版本保护：`pcb.getCurrentLayer`、`pcb.listStackingConfigs`、`pcb.getStackingConfig`、`pcb.applyStackingConfig`、`pcb.saveStackingConfig`、`pcb.renameStackingConfig`、`pcb.deleteStackingConfig`、`pcb.setDefaultStackingConfig`、`pcb.startRealTimeDrc`、`pcb.stopRealTimeDrc`、`pcb.getRealTimeDrcStatus`。当前宿主会报告需要 EDA 4.2；实际执行、保存和读回仍需在支持版本核验。
-
-
-需要生产交付时，继续按[生产文件操作要求](manufacturing-file-requirements.md)核对输出和订单。
+[嘉立创阻抗与叠层](https://jlcpcb.com/impedance) · [嘉立创阻抗计算器](https://jlcpcb.com/pcb-impedance-calculator) · [官方规则选择器格式](https://github.com/easyeda/easyeda-format-skill/blob/main/primitives/PCB/rule_selector.md)
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 板框视图、DRC与保存 | `pcb.zoomToBoardOutline`、`pcb.runDrc`、`pcb.runDrcDetailed`、`pcb.getNetInfo`、`pcb.save` | 原生适应板框且不移动图元，运行 DRC、查询网络并保存。`visualVerified:false` 需目视核对；DRC 无错误不证明规则或制造要求全部通过。 |
-| PCB 源检查点 | `pcb.sourceCheckpoint` | 多对象修改前创建并核验源码检查点。该命令不修改或保存 PCB；查看回包的存储位置和保留方式。 |
-| PCB 源恢复 | `pcb.sourceRollback` | 从源备份恢复一个经明确授权的 PCB；默认 `verifyPersistence:true`，比较完整源、确认保存和关页，再重开并复核。 |
-| 制造工艺 | `pcb.runDfm`、`pcb.runSmtDfm`、`pcb.checkSameNetPadSpacing` | 检查PCB工艺、贴装或同网焊盘间距，分别查看覆盖范围和未确认项。 |
-| 生产输出 | `pcb.exportGerber`、`pcb.exportPickPlace` | 导出 Gerber 或贴片坐标。导出结果需按当前工程另行检查。 |
-| 制造参数、导出与删除 | `pcb.checkManufacturingProfile`, `pcb.exportNetlist`, `pcb.delete` | 核对输入和目标，按交付范围检查。 |
+| `pcb.zoomToBoardOutline`、`pcb.getRevision` | 查看板框或确认检查版本 | 核对实际画面、目标板和修订。 |
+| `pcb.runDrcDetailed`、`pcb.runDrc`、`pcb.getNetInfo`、`pcb.reviewLocalRouting`、`pcb.reviewRoutingRemnants`、`pcb.reviewRoutingDetours` | 核对几何、连接和 DRC | 检查覆盖、客观违规及待核候选。 |
+| `pcb.save`、`pcb.sourceCheckpoint`、`pcb.sourceRollback` | 保存、备份或经授权恢复 | 读回目标板和变更，按验收范围检查保存重开。 |
+| `pcb.runDfm`、`pcb.runSmtDfm`、`pcb.checkSameNetPadSpacing`、`pcb.checkManufacturingProfile`、`dfm.inspectManufacturingFiles`、`pcb.lookupDfmCoordinate` | 做工艺、贴装和出包核对 | 检查实际输出、阈值、规则、覆盖范围和未定位问题。 |
+| `pcb.exportGerber`、`pcb.exportPickPlace`、`pcb.exportNetlist` | 生成交付文件 | 核对保存修订、文件格式、坐标和内容。 |

@@ -1,6 +1,6 @@
 # Schematic 4 · Verify and Deliver the Schematic
 
-Verify the window, project, and page using [Connection and Environment](setup.md). Use `__help` in the target window for parameters, defaults, and results.
+Verify the window, project, and page using [Connection and Environment](setup.md). Use `__help` in the target window for parameters, defaults, results, and examples.
 
 ## Edits and Batch Operations
 
@@ -110,7 +110,7 @@ When syncing to an already routed PCB, review existing traces, vias and actual c
 
 ## Repairs and macros
 
-- First inspect label problems read-only, then choose `pruneFloatingLabels`, `fixNetLabels`, `repairNet`, or `dedupeWireNets` as appropriate. Use `dryRun` where supported. `pruneFloatingLabels.dryRun` defaults to cleanup; `fixNetLabels.dryRun` defaults to preview. Check netlist and DRC afterward. Source rewrite is not a routine prerequisite; use it only when explicitly needed and backed up.
+- Locate label or net issues before repair. Check help for how to request a preview. Verify the netlist and DRC after repair. Use a source rewrite only when warranted and backed up.
 - Use `dedupeWireNets` for duplicates with matching positions and styles on one simple path. Inspect and handle branches, contact with other wire trees, and label placement choices in EDA. Verify geometry, label attachment, the netlist, and persistence after reopening.
 - Use `macro` only to combine known steps that need no intermediate decisions. Step results are under `steps`. Stop dependent steps on failure or unknown writes. If the next action depends on readback, submit it separately.
 
@@ -120,12 +120,12 @@ Official netlist references: [legacy string API](https://prodocs.lceda.cn/cn/api
 
 ## Command index
 
-| Task | Commands | Purpose |
+| Commands | When to use | What to verify |
 | --- | --- | --- |
-| Check and save | `schematic.listWires`, `schematic.runDrc`, `schematic.getNetlist`, `schematic.save`, `schematic.exportPng` | Inspect wires, rules, and netlist; save and view the page. A clean DRC alone does not prove correct connectivity. |
-| Export | `schematic.exportBom`, `schematic.exportNetlist` | Export a BOM or netlist. |
-| Assembly-variant BOM | `schematic.listAssemblyVariants`, `schematic.exportBom` | List variants and select the exact name or ID before export. Check the designators and quantities in the file. |
-| Structural checks and deletion | `schematic.structuralAudit`, `schematic.runDrcDetailed`, `schematic.delete` | Inspect structure and DRC; delete verified targets if needed. |
+| `schematic.listWires`, `schematic.getNetlist`, `schematic.structuralAudit`, `schematic.runDrc`, `schematic.runDrcDetailed` | Review a local edit or accept a sheet | Verify actual wiring, structure, detailed findings, and coverage. |
+| `schematic.save`, `schematic.exportPng` | Save or capture visual evidence | Verify the sheet and revision, then reopen where required. |
+| `schematic.listAssemblyVariants`, `schematic.exportBom`, `schematic.exportNetlist` | Check variants or export deliverables | Verify the variant, BOM references and footprints, and final netlist. |
+| `schematic.delete` | Delete an identified primitive | Verify the target, remaining connectivity, and unaffected objects after reopening as required. |
 
 ## Candidate Reviews and Substitutions
 

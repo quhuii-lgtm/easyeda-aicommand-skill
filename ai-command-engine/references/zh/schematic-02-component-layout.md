@@ -1,6 +1,6 @@
 # 原理图 2 · 器件放置与布局
 
-按[连接与环境](setup.md)确认窗口、工程和图页。具体参数、默认值和回包查目标窗口的 `__help`。
+按[连接与环境](setup.md)确认窗口、工程和图页。参数、默认值、回包和示例查目标窗口的 `__help`。
 
 ## 器件和封装
 
@@ -44,16 +44,16 @@
 
 - `schematic.placeDevice` 放置单件。按料号放置且需要转 PCB 时，如果首个结果无封装，插件会查同料号候选并优先选有封装关联的器件。指定库时查询限于该库。指定器件 UUID 时按该引用放置。核对返回的实际器件和库、`footprintVerified` 及 `pcbReady`。无封装符号放置后会提示限制。创建后核验异常时先查现场。现有实例可用 `schematic.getPlacementResourcesDiagnostic` 只读诊断。
 
-- `schematic.modifyComponent` 提交完整属性对象；先读出现有工程属性并保留 `otherProperty` 自定义键，不用库器件默认值覆盖工程实例。
+- 修改属性前读回工程实例，保留原有自定义属性。改后核对目标属性和连接。
 
 - `schematic.setAttribute` 按窗口帮助修改已有属性。目标或参数查找失败属于写入前拒绝；调用开始后的异常、等待或读回未确认应按 `partial:true`、`retryable:false` 处理。先查属性和原调用状态，不直接重放。
 
-- `schematic.moveComponent` 不会移动旧导线。`schematic.autoLayout` 用于整理已有功能区。先限定目标、运行 `dryRun`，执行前保存。启用 `rewire` 时，先核对受影响引脚。目标引脚缺失会停止，外部引脚无法核对时保留相关器件位置和旧线。检查跳过的网络、导线和部分移动结果；失败时核对 `error.cause.moved` 与现场。
+- 移动器件后复查旧线。自动布局先限定目标、预览并保存，再核对受影响引脚和网络。出现跳过或部分移动时先查现场。
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 放置器件 | `schematic.placeDevice` | 放置器件后核对封装资源和引脚映射；放置成功不代表可直接转入 PCB。 |
-| 修改 | `schematic.moveComponent`、`schematic.modifyComponent`、`schematic.setAttribute` | 移动器件、修改器件或属性。 |
-| 资源诊断与布局 | `schematic.getPlacementResourcesDiagnostic`, `schematic.autoLayout`, `schematic.getAttributes` | 检查资源、预览布局、读属性。 |
+| `schematic.getPlacementResourcesDiagnostic`、`schematic.placeDevice` | 查所需资源并放置器件 | 核对位号、引脚、封装和装配属性。 |
+| `schematic.moveComponent`、`schematic.autoLayout` | 移动器件或整理布局 | 读回位置、方向及受影响的导线和网络。 |
+| `schematic.getAttributes`、`schematic.modifyComponent`、`schematic.setAttribute` | 读取或修改器件属性 | 对照目标属性、原有自定义属性和连接。 |

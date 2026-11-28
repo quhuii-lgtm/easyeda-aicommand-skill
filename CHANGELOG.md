@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.11.28.1 / companion 0.1.1
+
+- Reading order, stage indexes, pre-drawing rules, per-area DFM/collision context and optional routing guidance; portable 0.1.1 embeds matching skill version.
+
 ## 2026.11.24.1
 
 - Read-only routing/manufacturing inspection and staged checks; independent standalone skill and portable AI companion downloads.

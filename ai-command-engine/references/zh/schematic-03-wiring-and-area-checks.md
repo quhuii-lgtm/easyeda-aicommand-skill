@@ -1,6 +1,6 @@
 # 原理图 3 · 接线与逐区检查
 
-按[连接与环境](setup.md)确认窗口、工程和图页。具体参数、默认值和回包查目标窗口的 `__help`。
+按[连接与环境](setup.md)确认窗口、工程和图页。参数、默认值、回包和示例查目标窗口的 `__help`。
 
 ## 直连与标签
 
@@ -20,7 +20,7 @@
 - 超过 40 格先调整布局。不需要局部直连时可用同名网络标签。必须直连时按下文登记批准的例外。
 - 40 格以内也要避开其他网络、符号和文字。
 - 网络标签放在明确的短线端点，不直接贴在引脚上。
-- 网络标签通常保持 `rotation: 0`；`rotation: 180` 会把文字倒转，不能用作文字向左对齐。
+- 核对标签方向和显示。旋转文字会影响可读性，左向支路按实际锚点和留白调整。
 - 向左引出的短桩要留出足够文字宽度，并按标签锚点和实际显示检查可读性。
 - 放置后核对标签实际连接的导线及网名。
 - 相近 GND 直连后，每组通常保留一个标签。
@@ -81,7 +81,7 @@
 
 - `schematic.placeNetLabel` 放置标签时锚点必须落在线上；文字靠近导线不代表连接。`listWires.line` 是宿主原始扁平编码，多段线可能由每四个数描述一段，需结合有效源码 LINE 核对，不能直接当连续折线顶点。器件旋转或镜像后重新读 `listPins` 获取实际引脚端点。
 
-- `schematic.modifyWire` 修改时先核对目标线和源码，保留未请求变更的颜色、线宽、线型及 NET 状态。区分无 NET 属性、空 NET 和非空 NET；仅为已有空 NET 明确传 `net:''`，不为无属性导线补网名。线型值以窗口帮助和读回为准。每根线及批次结束后核对对象、NET 属性、LINE ID、端点和样式；失败或恢复结果未确认时停止依赖写入。
+- 改线先核对目标与源码，保留未授权的样式和网络属性。区分无网络属性、空网络和具名网络。逐线及批次读回网络、端点和样式，结果不明时暂停。
 
 - `schematic.modifyNetLabel`、`setWireNet`、`repairNet`、`dedupeWireNets` 等按目标帮助使用。修改后核对标签附着、导线网络及原样式；重复属性计数不为零表示尚有重复项。`dedupeWireNets` 对不支持的几何或混合样式会拒绝，不能丢段后继续。
 
@@ -140,9 +140,9 @@ node scripts/check-schematic.mjs examples/schematic-audit/design.json examples/s
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 接线 | `schematic.labelWire`、`schematic.linkWire`、`schematic.batchWire`、`schematic.drawWire` | 单引脚接网、两脚直连、批量接线或指定路径绘线。 `linkWire` 必须恰好提供两个引脚。 |
-| 网络标签 | `schematic.placeNetLabel` | 指定网络标签位置；`drawWire` 已设置网络名时不要再在同段线上叠加同名标签。 |
-| 网络与标签修复 | `schematic.setWireNet`、`schematic.modifyWire`、`schematic.dedupeWireNets`、`schematic.repairNet`、`schematic.listNetLabels`、`schematic.pruneFloatingLabels`、`schematic.fixNetLabels`、`schematic.modifyNetLabel`、`schematic.moveLabel` | 核对或修复导线网络和标签；先读目标对象，写入结果不明时停止并核对图面及网表。 |
-| 引脚与 NC | `schematic.connectPin`, `schematic.setPinNoConnect` | 接入实际引脚或设置 NC。 |
+| `schematic.drawWire`、`schematic.linkWire`、`schematic.batchWire`、`schematic.labelWire`、`schematic.connectPin` | 按计划逐区接线 | 核对两端实际引脚、导线端点、网络和分支。 |
+| `schematic.placeNetLabel`、`schematic.listNetLabels`、`schematic.modifyNetLabel`、`schematic.moveLabel` | 放置、定位或修正标签 | 核对标签的名称、附着和图面。 |
+| `schematic.setWireNet`、`schematic.modifyWire`、`schematic.dedupeWireNets`、`schematic.repairNet`、`schematic.pruneFloatingLabels`、`schematic.fixNetLabels` | 修复已定位的线网或标签问题 | 先读回状态，修后核对网表、非目标连接和 DRC。 |
+| `schematic.setPinNoConnect` | 标记已确认的 NC 引脚 | 读回引脚标记和网络，确认没有漏接。 |

@@ -1,6 +1,6 @@
 # 原理图 1 · 功能区规划与绘制
 
-按[连接与环境](setup.md)确认窗口、工程和图页。具体参数、默认值和回包查目标窗口的 `__help`。
+按[连接与环境](setup.md)确认窗口、工程和图页。参数、默认值、回包和示例查目标窗口的 `__help`。
 
 项目提供已确认的范围、预期连接和设计条件。
 
@@ -92,18 +92,19 @@
 
 新绘功能区先调用 `schematic.placeRegion` 画框和标题，或复用 `schematic.buildBlock` 已创建的框；不要重复画框。用 `listRects` 核对框的 `span`，并核对标题和实际图像；只返回框 ID 不代表标题成功。
 
-`placeRegion` 的 `x,y` 是框左上角及上沿，`buildBlock.region` 的 `x,y` 是左下角；两者均按 +Y 向上计算，不能照搬同一个 Y。尺寸按器件、引脚出线和文字实际占用调整。
+画区框和用宏建区前，按当前帮助核对各自的坐标基准。尺寸按器件、引脚出线和文字实际占用调整。
 
-`schematic.buildBlock` 是初放与接线宏，不保证符合布局和直连要求。默认电源网及多引脚网会逐脚放标签；显式 `style:"wire"` 也仅在实际解析为两个引脚时直连。需要区内多脚就近直连时，可用 `nets:[]` 只完成框和器件初放，读回 `refMap`、实际引脚并调整位置后，再用连接命令逐区接线。尚未接线时不能报告功能区完成。
+`schematic.buildBlock` 可用于初步搭框和放器件。需要区内直连时，先用它做初放，读回位置和引脚后按逐区流程接线。核对实际走线与标签，确认必连引脚均已完成。
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 查看现状 | `schematic.getPageInfo`、`schematic.listComponents`、`schematic.listPins`、`schematic.listNets` | 确认目标图页、器件、引脚和网络。 |
-| 功能分区 | `schematic.placeRegion`、`schematic.listRects`、`schematic.modifyRect` | 新绘功能区先画带标题的框，读回范围；按内容调整大小，不漏画或只写分区计划。 |
-| 区域与定位 | `schematic.listRects`、`schematic.modifyRect`、`schematic.checkRectOverlap`、`schematic.placeRegion`、`schematic.getComponentsInRect`、`schematic.getPrimitivesInRegion`、`schematic.getPrimitiveAtPoint`、`schematic.getSelection` | 查询或修改功能区，按区域、坐标或选择定位图元。 |
-| 标题与定位 | `schematic.placeText`, `schematic.listTexts`, `schematic.modifyText` | 放置、核对或修改标题。 |
+| `schematic.getPageInfo`、`schematic.listComponents`、`schematic.listPins`、`schematic.listNets` | 预排页面及分区 | 核对图页、器件、真实引脚和网络。 |
+| `schematic.placeRegion`、`schematic.listRects`、`schematic.modifyRect`、`schematic.checkRectOverlap` | 画区框或调边界 | 核对实有边框、范围及重叠。 |
+| `schematic.placeText`、`schematic.listTexts`、`schematic.modifyText` | 画或调整区标题 | 核对标题内容、位置和遮挡。 |
+| `schematic.getComponentsInRect`、`schematic.getPrimitivesInRegion`、`schematic.getPrimitiveAtPoint`、`schematic.getSelection` | 定位区域或对象 | 核对图页、对象身份及覆盖范围。 |
+| `schematic.buildBlock` | 初步搭建功能区 | 读回区框、器件及实际引脚，按逐区流程检查布局和接线。 |
 
 区框和标题已读回后，进入[器件放置与布局](schematic-02-component-layout.md)。
 

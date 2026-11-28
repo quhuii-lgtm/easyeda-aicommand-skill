@@ -15,7 +15,7 @@ Use [Power and Ground Tie-In](pcb-power-ground-connectivity.md) to verify actual
 
 ## Silkscreen and Interface Markings
 
-- Canvas-layer display colors are available through `pcb.getSilkscreenColors` and `pcb.setSilkscreenColor`. `side` accepts `top`, `bottom`, or `both` and defaults to `top`; `color` uses `#RRGGBB`. This changes display colors only, not manufacturing or 3D colors; it does not save automatically. Read back with `pcb.getSilkscreenColors` to confirm. Check `__help` for full parameters and results.
+- Use `pcb.getSilkscreenColors` and `pcb.setSilkscreenColor` to inspect or change the canvas. Read back the active layer display and check manufacturing and 3D separately.
 - Inspect standalone text, component designators, and markings inside footprints separately.
 - Check text height, stroke width, and minimum spacing for the actual process.
 - After enlarging text, recheck its clearance from pads, solder-mask openings, board edge, and adjacent text.
@@ -49,9 +49,19 @@ Use `pcb.modifyComponentAttribute` to adjust designator position, angle, font, o
 
 `pcb.checkSilkscreen` is read-only and checks text, designators, available package silkscreen, pad openings, and board edge. Judge manufacturing-geometry conflicts separately from source-object candidates. Report unique-source attribution, ambiguous matches, and uncovered primitives as returned; a candidate is not a confirmed conflict. See [PCB special topics](pcb-05-copper-and-silkscreen.md) for parameters and coverage.
 
+For local copper or pad expansion, preview the original plan and check the outline, net, and obstacles. Pad expansion creates exclusion or mask regions and preserves the pad copper size. Verify mask openings against manufacturing output.
+
 The API changes the active layer color; the inactive color keeps its existing EDA setting.
 
 ## Silkscreen spacing
+
+For a manufacturing finding on one footprint instance, bind the project and PCB and read the current revision. Use `pcb.getInstancePadMaskPlan` to identify the pad and preview its mask setting on one side. Keep explicit zero (1:1 opening), inherited rules, and unverified settings distinct. Use `pcb.getInstanceSilkscreenPlan` to locate a footprint outline segment by reference and preview its movement, shortening, or removal. Both commands are read-only. Use current help for their inputs. After editing the instance in EDA, save and reopen, compare the affected manufacturing layer, and check that the other layers and instances kept their original geometry.
+
+When the extension cannot edit one top-side SMD pad directly, verify the project, PCB, designator, pin, and primitive ID. On Windows, use the [UI script](../scripts/set-pad-mask-ui.mjs) with a computer-use interface that supports the script's window-state and element actions. Bind the target using `bindPadMaskTarget`, then create a session with `createPadMaskUiSession`. Inspect each action, use `advance(next)` one step at a time, and verify the result. If the current interface is incompatible, use the EDA Properties panel and verify the same fields.
+
+Switching from General to Custom fixes other inherited expansion settings at their current values. The script pauses unless the user accepts this effect and the caller passes `allowConvertingInheritedExpansions: true`. If both expansions originally followed rules, switching back to General can restore the opening. A board-local footprint reference may remain.
+
+Back up the PCB and export Gerber before and after editing. Run the [Gerber checker](../scripts/check-pad-mask-gerber.mjs) with the exact pad coordinates in millimetres from the original Gerber. Save, close, and reopen after the checker confirms that only the target top mask opening changed and now matches the copper flash. Compare the reopened export as well. Use EDA's per-instance footprint editor for silkscreen when a script cannot identify the individual stroke, then verify the actual manufacturing layers.
 
 `pcb.checkSilkscreen` separately checks readable silkscreen objects in the current PCB and manufacturing output. Use current help for scope, parameters, and response. SDK sources may include lines, arcs, and polylines. Distinguish package-local geometry from board-level objects; do not present a local primitive ID as a board-level SDK ID.
 
@@ -61,13 +71,12 @@ Manufacturing analysis parses supported Gerber layers and reports side, category
 
 ## Command index
 
-| Task | Commands | Purpose |
+| Commands | When to use | What to verify |
 | --- | --- | --- |
-| Canvas silkscreen display color | `pcb.getSilkscreenColors`, `pcb.setSilkscreenColor` | Read or set top/bottom/both canvas display colors; does not change manufacturing or 3D colors or save automatically. Read back to confirm. |
-| Designators and silkscreen | `pcb.modifyComponentAttribute`, `pcb.checkSilkscreen` | Change a designator attribute or inspect silkscreen candidates. Renaming does not renumber; silkscreen results may be incomplete and candidates are not confirmed collisions. |
-| Copper pours | `pcb.pourCopper`, `pcb.listPours`, `pcb.rebuildPour` | Create, inspect, or rebuild pours. `pourCopper` creates only a boundary; rebuild and read back fill. `no-fill` does not mean a completed pour. |
-| Copper shape check | `pcb.reviewCopperShape` | Inspect one identified pour and optional cross-sections; read the coverage to see which outline, openings, and copper widths were measured. Cross-sections are not a whole-pour minimum search; sharp-corner candidates cover only straight-connected outer-contour corners. Electrical connectivity and islands are not proved. |
-| PCB drawing primitives | `pcb.listArcs` / `pcb.placeArc` / `pcb.modifyArc`, `pcb.listFills` / `pcb.placeFill` / `pcb.modifyFill`, `pcb.listRegions` / `pcb.placeRegion` / `pcb.modifyRegion`, `pcb.listPolylines` / `pcb.placePolyline` / `pcb.modifyPolyline`, `pcb.listDimensions` / `pcb.placeDimension` / `pcb.modifyDimension`, `pcb.placeLine` | Use for non-electrical graphics and annotations. Copper-layer arcs are supported; non-copper lines and curves use polylines. Fixed fills are solid only; keepout regions cannot retain custom names. Length and angle dimensions are supported; radius dimensions are read-only in this release. Use `pcb.routeTrack` for electrical routing. |
-| Primitive edit batch | `pcb.runEditBatch` | Preview the ordered primitive placement/property edits, confirm the target, then explicitly execute them as one undo group. It does not run DRC. Unknown results require inspection before retry. |
-| PCB images | `pcb.placeImage`, `pcb.listImages`, `pcb.modifyImage` | Place PNG input as monochrome vector contours; color bitmap data is not preserved. Read back the image object and inspect it on the board. |
-| Copper, text, and silkscreen | `pcb.getAutoCopperPlan`, `pcb.autoCopper`, `pcb.getPourFillReadback`, `pcb.getNetSilkscreenPlan`, `pcb.generateNetSilkscreen`, `pcb.listStrings`, `pcb.placeString`, `pcb.modifyString`, `pcb.modifyPour` | Inspect the plan or target first and read back after writes. |
+| `pcb.pourCopper`, `pcb.listPours`, `pcb.modifyPour`, `pcb.rebuildPour`, `pcb.getPourFillReadback` | Create, edit, or rebuild pours | Verify outline, net, layer, actual fill, and trunk connectivity. |
+| `pcb.getAutoCopperPlan`, `pcb.autoCopper`, `pcb.getPadExpansionPlan`, `pcb.expandPads`, `pcb.reviewCopperShape` | Plan local copper or pad expansion, or check cross-sections | Verify geometry and scope, and check mask openings in output. |
+| `pcb.getNetSilkscreenPlan`, `pcb.generateNetSilkscreen`, `pcb.listStrings`, `pcb.placeString`, `pcb.modifyString`, `pcb.modifyComponentAttribute`, `pcb.checkSilkscreen` | Create or edit text, designators, and net silkscreen | Check legibility, orientation, and clearance to pads, openings, and board edges. |
+| `pcb.getInstancePadMaskPlan`, `pcb.getInstanceSilkscreenPlan` | Locate instance pad-mask and silkscreen geometry | Verify the component, pin, side, and target geometry. |
+| `pcb.getSilkscreenColors`, `pcb.setSilkscreenColor` | Adjust canvas silkscreen colors | Read back display settings and check fabrication output separately. |
+| `pcb.listArcs`, `pcb.placeArc`, `pcb.modifyArc`, `pcb.listFills`, `pcb.placeFill`, `pcb.modifyFill`, `pcb.listRegions`, `pcb.placeRegion`, `pcb.modifyRegion`, `pcb.listPolylines`, `pcb.placePolyline`, `pcb.modifyPolyline`, `pcb.listDimensions`, `pcb.placeDimension`, `pcb.modifyDimension`, `pcb.placeLine`, `pcb.runEditBatch` | Place or batch-edit primitives and dimensions | Verify objects, layers, geometry, and persistence. |
+| `pcb.placeImage`, `pcb.listImages`, `pcb.modifyImage` | Place or adjust images | Verify layer, position, display, and persistence. |

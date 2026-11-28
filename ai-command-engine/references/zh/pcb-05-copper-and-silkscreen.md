@@ -19,7 +19,7 @@
 
 ## 丝印和接口标识
 
-- 画布整层显示色可用 `pcb.getSilkscreenColors` 读取、用 `pcb.setSilkscreenColor` 设置。`side` 可选 `top`、`bottom`、`both`，默认 `top`；`color` 使用 `#RRGGBB`。此设置只改显示色，不改生产或 3D 颜色，也不会自动保存。调用 `pcb.getSilkscreenColors` 读回确认；完整参数和回包以 `__help` 为准。
+- 用 `pcb.getSilkscreenColors` 和 `pcb.setSilkscreenColor` 查看或调整画布显示。读回当前层颜色，制造和 3D 结果另查。
 - 分别检查独立文字、器件位号和封装内标识。
 - 按实际工艺检查字高、笔画宽度和最小间距。
 - 放大文字后，重新检查文字与焊盘、阻焊开窗、板边和相邻文字的间距。
@@ -65,13 +65,21 @@
 
 ### 焊盘外扩和网络丝印
 
-焊盘外扩只支持计划明确覆盖的焊盘形状。曲线轮廓可能是近似值；须保留计划的完整轮廓和分片，不能删减。阻焊外扩最终仍要核对生产输出。
+焊盘外扩创建限制或阻焊区域，原铜焊盘尺寸保持。先确认计划覆盖的焊盘形状。曲线轮廓可能是近似值；须保留计划的完整轮廓和分片，不能删减。阻焊外扩最终仍要核对生产输出。
 
 网络丝印只是文字对象。核对目标焊盘网络、文字层、旋转和底层镜像，并在执行后检查与焊盘、板框和其他文字的视觉间距。
 
 官方接口修改图层激活时的显示色；非激活暗色保持 EDA 设置。
 
 ## 丝印间距检查
+
+处理单个封装实例的制造问题时，先核对工程、PCB 和当前修订。用 `pcb.getInstancePadMaskPlan` 按位号、脚号和板面定位焊盘，预览该面阻焊设置，区分显式 0（1:1 开窗）、继承规则和未核实。用 `pcb.getInstanceSilkscreenPlan` 按位号定位封装外框线段，预览移动、缩短或删除。两条命令均为只读，参数查当前帮助。在 EDA 界面编辑实例后，保存重开，对照实际制造层，并复查其他层和其他封装实例的图形。
+
+插件无法直接修改单个顶层贴片焊盘的阻焊时，先核对工程、板卡、位号、脚号和图元 ID。在支持该辅助脚本所需接口的 Windows 电脑操作环境中，可用 [界面脚本](../../scripts/set-pad-mask-ui.mjs) 调用 `bindPadMaskTarget` 和 `createPadMaskUiSession`。先 `inspect()`，再用 `advance(next)` 执行一步，逐步读回。当前电脑操作接口不兼容时，用 EDA 属性面板逐项操作并核对同样的信息。
+
+从「通用」切到「自定义」会把其他扩展的继承值固定为当前值。脚本默认暂停，只有用户明确接受这一变化时才传 `allowConvertingInheritedExpansions: true`。允许转换只表示保留当前制造图形，后续修改规则时需重新核对这些扩展。若原先阻焊和助焊都跟随规则，界面可选回「通用」并复测原开窗。板内仍可能保留该器件的局部封装引用。
+
+先备份，并导出修改前后的 Gerber。用 [阻焊检查脚本](../../scripts/check-pad-mask-gerber.mjs) 比较两份 ZIP，传入从修改前 Gerber 核对过的焊盘毫米坐标。脚本确认只有目标顶层开窗变化，且与该处铜焊盘等大后，才保存、关闭、重开并再次比较。封装实例丝印找不到可单独核对的图元时，用 EDA 的实例封装编辑界面操作，保存重开后核对实际丝印、铜、阻焊和钻孔。
 
 `pcb.checkSilkscreen` 分别检查当前 PCB 中可读的丝印对象和制造输出。检查范围、参数和返回字段以当前帮助为准。SDK 来源可能包含直线、圆弧、Polyline；封装局部几何和板级对象的来源身份应区分，不要将局部图元 ID 冒充板级 SDK ID。
 
@@ -81,13 +89,12 @@ SDK 候选检查会把同面丝印文字、位号、线、弧、Polyline 和焊�
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 画布丝印显示色 | `pcb.getSilkscreenColors`、`pcb.setSilkscreenColor` | 读取或设置顶面、底面或双面画布显示色；不改生产或 3D 颜色，不自动保存；设置后读回确认。 |
-| 位号与丝印 | `pcb.modifyComponentAttribute`、`pcb.checkSilkscreen` | 调整位号属性或检查丝印候选。位号修改不重新编号；丝印结果可能不完整，候选不等于已确认碰撞。 |
-| 覆铜 | `pcb.pourCopper`、`pcb.listPours`、`pcb.rebuildPour` | 创建、查看和重建覆铜。`pourCopper` 只建立边界，需重建并读回填充结果；`no-fill` 不表示铺铜完成。 |
-| 铜形、文字与丝印 | `pcb.getAutoCopperPlan`, `pcb.autoCopper`, `pcb.getPourFillReadback`, `pcb.getNetSilkscreenPlan`, `pcb.generateNetSilkscreen`, `pcb.listStrings`, `pcb.placeString`, `pcb.modifyString`, `pcb.modifyPour` | 先检查计划或目标，写入后核对。 |
-| 铜形检查 | `pcb.reviewCopperShape` | 检查指定覆铜和可选截面；先查看覆盖范围。截面不是全区最窄处搜索；锐角候选仅覆盖外轮廓上直线相接的角。结果不证明电气连通或无孤岛。 |
-| PCB 绘图图元 | `pcb.listArcs` / `pcb.placeArc` / `pcb.modifyArc`、`pcb.listFills` / `pcb.placeFill` / `pcb.modifyFill`、`pcb.listRegions` / `pcb.placeRegion` / `pcb.modifyRegion`、`pcb.listPolylines` / `pcb.placePolyline` / `pcb.modifyPolyline`、`pcb.listDimensions` / `pcb.placeDimension` / `pcb.modifyDimension`、`pcb.placeLine` | 用于非电气图形和标注。圆弧仅支持铜层；非铜层直线和曲线使用 Polyline。固定填充仅实心；禁止区不保留自定义名称。长度和角度标注可创建或修改；本次版本的半径标注只读。电气布线使用 `pcb.routeTrack`。 |
-| 图元批量编辑 | `pcb.runEditBatch` | 先预演图元放置或属性修改步骤，核对目标和顺序，再明确执行为同一撤销组。仅确认本步未写且组回退已核验时才自动回退；`partial` 或 `unknown` 保留现场。批处理后的撤销或重做在 EDA 界面完成；此命令不运行 DRC。 |
-| PCB 图片 | `pcb.placeImage`、`pcb.listImages`、`pcb.modifyImage` | 将 PNG 输入转成单色矢量轮廓，不保留彩色位图。读回图片对象并检查板上显示。 |
+| `pcb.pourCopper`、`pcb.listPours`、`pcb.modifyPour`、`pcb.rebuildPour`、`pcb.getPourFillReadback` | 建铜区、调整或重铺 | 核对边框、网络、图层、实填及主干连接。 |
+| `pcb.getAutoCopperPlan`、`pcb.autoCopper`、`pcb.getPadExpansionPlan`、`pcb.expandPads`、`pcb.reviewCopperShape` | 规划局部铜形、焊盘扩展或核对截面 | 核对几何及作用范围，制造开窗用输出复核。 |
+| `pcb.getNetSilkscreenPlan`、`pcb.generateNetSilkscreen`、`pcb.listStrings`、`pcb.placeString`、`pcb.modifyString`、`pcb.modifyComponentAttribute`、`pcb.checkSilkscreen` | 创建或调整文字、位号和网络丝印 | 核对可读性、朝向和到焊盘、开窗及板边的距离。 |
+| `pcb.getInstancePadMaskPlan`、`pcb.getInstanceSilkscreenPlan` | 只读定位单焊盘阻焊和封装丝印 | 核对器件、脚号、板面和目标几何。 |
+| `pcb.getSilkscreenColors`、`pcb.setSilkscreenColor` | 调整画布丝印显示 | 读回显示状态，制造输出另查。 |
+| `pcb.listArcs`、`pcb.placeArc`、`pcb.modifyArc`、`pcb.listFills`、`pcb.placeFill`、`pcb.modifyFill`、`pcb.listRegions`、`pcb.placeRegion`、`pcb.modifyRegion`、`pcb.listPolylines`、`pcb.placePolyline`、`pcb.modifyPolyline`、`pcb.listDimensions`、`pcb.placeDimension`、`pcb.modifyDimension`、`pcb.placeLine`、`pcb.runEditBatch` | 放置或批量调整图元与标注 | 核对对象、层、几何和保存读回。 |
+| `pcb.placeImage`、`pcb.listImages`、`pcb.modifyImage` | 放置或调整图片 | 核对图层、位置、显示及持久性。 |

@@ -76,9 +76,11 @@
 
 ## 走线与过孔
 
-`pcb.routeTrack` 按 `points:[[x,y],...]` 依次创建线段。网络必须已存在；`width` 与 `currentA` 按帮助选择。坐标和线宽使用mil，每个相邻段至少1mil，这是插件当前输入政策，不是SDK通用限制。
+移动普通通孔并同步调整一至两条同网直线的端点时，先用 `pcb.repairViaEndpoint` 预览。每个铜层最多一条目标直线，且旧孔位必须是该线的端点。核对板卡、走线和新孔位，再带预览修订执行。命令会备份并分步读回；遇到部分完成先查实际图元。移动后检查焊盘、异网净距和实际接铜，再运行 DRC 并保存重开。
 
-目标层使用 `top`、`bottom` 或实际层号。支持相应名称映射的版本也可用 `inner1` 等别名；旧版本需传数字内层ID。名称解析不单独证明图层已启用、可写或电气有效。
+`pcb.routeTrack` 用于沿已核对的路径走线。先确认网络已存在、目标层可用。读回端点、线宽和连接。
+
+图层名称和编号查当前帮助，并读回目标层的实际状态。
 
 `pcb.placeVia` 明确指定网络、坐标、铜外径和钻孔；孔径小于铜外径。过孔不代替NPTH安装孔。独立焊盘或安装孔使用 `pcb.placePad`、`pcb.placeHole`，按命令帮助明确孔型、铜和阻焊。
 
@@ -98,18 +100,13 @@
 
 密脚扇出、局部铜皮、焊盘外扩和网络文字丝印采用“只读计划→按原计划执行→读回”的流程。先从当前 PCB 读取对象真实 ID；位号、焊盘号或网络名不能代替图元 ID。读取对应计划命令后，检查 `executable`、目标、网络、图层、几何、`coverage` 和 `warnings`。计划不可执行时不写入；覆盖不完整时先判断缺项是否影响本次目标。
 
-把计划命令返回的完整 `data` 原样放入执行命令的 `params.plan`。不要删改或重新拼装计划字段。执行后按结果核对新增对象及其网络、图层和几何。部分失败时保留已写对象并检查当前图纸，不要重放旧计划；命令不会自动完成整板 DRC、保存或制造验收。需要持久性确认时，按任务要求保存并关闭重开读回。
+按对应执行指令的帮助传入完整原计划。写后核对新增对象的网络、图层和几何。部分失败时保留已写对象，先查图纸再决定后续操作。
 
 扇出计划的 `coverage.geometryReview.readCounts` 表示 SDK getter 的读取数量，不代表源覆盖完整。结合 `coverage.geometryReview.warnings`、`coverage.geometryReview.unknown` 和 `coverage.geometryReview.status` 判断局部完整性；计划覆盖不能代替 DRC。计划中的 PAD 几何精度来自 SDK getter，不证明源精度。扇出后按每条新导线和每个新过孔的 ID 分别读回核对。
 
 铜区操作受共享 SDK 调用时限约束。超时不表示宿主操作已取消；结果不明时停止依赖该写入，不启动相关写入或重复执行。
 
-| 操作 | 计划命令 → 执行命令 | 判读要点 |
-| --- | --- | --- |
-| 密脚焊盘扇出 | `pcb.getFanoutPlan` → `pcb.fanout` | 只把目标焊盘引到出口通孔，不完成整条网络布线。 |
-| 局部铜皮 | `pcb.getAutoCopperPlan` → `pcb.autoCopper` | `pour` 是边框覆铜，受规则裁剪；`fill` 是固定导电形状，两者不可互换。 |
-| 焊盘外扩 | `pcb.getPadExpansionPlan` → `pcb.expandPads` | 创建禁铺铜、禁固定填充或阻焊区域，不改变焊盘铜尺寸。 |
-| 网络文字丝印 | `pcb.getNetSilkscreenPlan` → `pcb.generateNetSilkscreen` | 生成可编辑文字，不产生电气连接；检查可读性和与焊盘、板框、其他文字的距离。 |
+局部铜皮、焊盘外扩和网络丝印按[覆铜与丝印](pcb-05-copper-and-silkscreen.md)核对。
 
 ### 扇出
 
@@ -125,19 +122,19 @@
 
 插件目前不能持久化非空的差分最大间距规则，会拒绝这项请求；其他差分规则字段仍可分别处理，不受此限制影响。
 
-`dryRun:true` 只读预览；省略或为 `false` 时执行写入。方向偏移依据坐标路径方向，反转路径会交换线条在空间中的一侧，但不交换输入网络名。命令只移除几何等价的连续重复点和同向共线中间点，不吸附或拉长输入。遇到反转、自接触、正负段间距不足或数值不可靠时会在写入前拒绝整对。
+差分走线先预览。反转路径会交换两侧的空间位置，网络名保持原定义。检查回折、自接触和铜边间距后再执行。
 
 执行后逐段读回并核对源码覆盖、非 LINE 记录和规则保持。中途失败返回 `partial` 及已完成侧和失败候选信息，应停止后续写入；不自动重试、删除或回滚。`plannedLengths` 只表示本次路径计划长度，不是整网长度。转角可能造成两侧长度不同。命令不自动避障、蛇形调长、并联重复焊盘或建立差分规则，也不自动保存。创建成功不证明实际连通、全板 DRC、参考面、等长或阻抗合格。
 
 ### 蛇形补长
 
-`pcb.tuneLength` 在指定区域为开放走线链补长。`net`、`targetLength` 和 `region:{xMin,yMin,xMax,yMax}` 使用当前 PCB 坐标，长度和坐标单位为 mil。`targetLength` 是所选链的中心线总长，不是网络所有支线长度之和。
+`pcb.tuneLength` 用于在指定区域给开放走线链补长。目标按所选链的中心线长度计算。
 
-用 `primitiveIds` 明确选择同网、同层、同宽且未锁定的开放单链。省略时，`net` 与 `region` 必须完整包含唯一候选直线。可用 `tunePrimitiveId` 指定调节段；命令只替换该段，其余选中段保持。`region` 限制新增铜轮廓，调节段两端须完全位于区域内。
+先选中同网、同层、同宽且未锁定的开放链，确认调整段和新增铜的范围。
 
-先用 `dryRun:true` 预览；省略或为 `false` 时执行。`side` 为 `auto`、`left` 或 `right`，相对按端点排序后的路径，正法向为 `[-dy,dx]`。`auto` 尝试两侧和可用调节段。找不到当前支持的蛇形路径时返回原因，不等于所有形状都无解。
+先预览蛇形方案，核对侧向空间、邻线及受影响对象。
 
-圆弧样式须明确提供 `bendRadius`，表示圆弧中心线半径。当前 SDK 未提供可靠的局部蛇形半径、容差和自间距映射，因此调用方也须明确给出 `lengthTolerance` 和 `minSelfGap`；单位为 mil。`lengthTolerance` 是累计总长误差，`minSelfGap` 是新增蛇形非相邻段的铜边间距。不能用差分间距或其他网络的容差代替。响应中的 `parameterSources` 说明参数来自调用方还是当前不可确认的规则映射。
+圆弧补长先明确中心线半径、长度容差和新增线段间距；取值按本次设计要求。
 
 目标已在容差内时返回 `changed:false`，不写入；目标短于当前长度且超出容差时报错。命令按 1 mil 最短非零线段要求检查。原线中途有支线、焊盘或过孔时，必须确认替换后连接保留；不能确认就不写。成功后按返回的计划长度与源码读回长度检查本次所选链。失败可能返回 `partial`、新线 ID、删除尝试和旧线状态；此时停止依赖结果，不自动重试、回滚或保存。几何成功不代表全板间距、连接、阻抗或制造通过。
 
@@ -145,9 +142,9 @@
 
 `pcb.routePadBranches` 用于两条不同网络的重复焊盘分支。先核对真实焊盘和主干端点。检查异网铜边间距，异网不得接触。具体参数查帮助。
 
-起点按真实 PAD ID 解析。省略 `waypoints` 时直连汇合点；提供时只列中间点。支持可靠解释的圆形、旋转矩形、圆孔镀通孔，以及普通无孔外层 OVAL 胶囊形焊盘；OVAL 支持横向、纵向和旋转，等宽时按圆形处理，不按椭圆计算。OVAL 尺寸优先采用有效源码；SDK getter 仅接受精确匹配或已确认的最近 0.1 mil 投影，并在结果中报告投影差值。偏心或带孔 OVAL、特殊层和无法解释的复杂形状不支持。通孔可从孔内开始，但连续路径前缀随后须接触焊环。器件 PAD 的锚点和几何结论限于 SDK 模型，不能据此推断嵌入封装源码精度。
+用真实焊盘定位起点，核对当前帮助覆盖的焊盘形状。镀通孔从孔内引出时，确认实际走线接触焊环。偏心、带孔长圆及复杂形状需要独立核对。
 
-同侧支路可在汇合点相接，或合流后共享连续后缀。擦碰后分离再合流、离开焊盘后绕回等形态会写前拒绝。提供 `trunk` 时可指向实际 LINE 端点，或指向已确认的 ARC 实际端点。插件会核对网络、图层和端点；ARC 还须同 ID 的有效源码与新鲜 SDK 读回一致，才确认接触。ARC 来源缺失、读回失败或不一致时保留 unknown，并由 `arcContactResolution` 披露状态；调用方不必另行运行曲线检查来拼装证明字段。省略 `trunk` 只表示支路相接，不表示已连接既有主干。`dryRun:true` 可选预览，不需要计划令牌。命令串行写入并读回；失败保留已完成线段和失败阶段，不自动重试、回滚或保存。宿主可能合并或拆分 LINE 并改变 ID，按最终几何覆盖核对，不因旧 ID 消失而盲目补画。结果不等于整板 DRC、原生连通或阻抗验收。
+支路可以在汇合点相接，或合流后共享走线。接既有主干时核对实际直线或圆弧端点、网络和层。圆弧来源及读回不一致时保留待核。宿主拆并线后按最终几何核对。部分完成先读回，避免重复写入。
 
 `pcb.connectComponentPadDirect` 为兼容保留的停用入口。当前 EDA 4.1.78 上调用会在访问工程或 SDK 前拒绝；错误标记 `disabled:true`、`retryable:false`、`writeAttempted:false`。逐焊盘只读诊断仍可用 `pcb.getComponentPads`；该诊断读到配置不代表宿主实际采用该连接规则。
 
@@ -156,13 +153,12 @@
 
 ## 命令索引
 
-| 任务 | 命令 | 用途 |
+| 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
-| 孔与焊盘 | `pcb.placeHole`、`pcb.placePad`、`pcb.placeVia` | 建立机械孔、独立表贴焊盘或过孔。孔径按设计和制造要求确定；检查帮助中的孔型、镀层及尺寸参数。 |
-| 布线 | `pcb.routeTrack` | 按网络和路径布线。插件暂行规则要求每段至少 1 mil（25.4 μm），短段会在写入前拒绝；这是插件规则，不是 SDK 限制。 |
-| 扇出与局部布线 | `pcb.getFanoutPlan`、`pcb.fanout`、`pcb.getPadExpansionPlan`、`pcb.expandPads`、`pcb.routePadBranches`、`pcb.routeDiffPair` | 规划或执行扇出、焊盘扩展、分支布线和差分布线。先查看计划与目标网络。 |
-| 特殊检查与调谐 | `pcb.tuneLength`、`pcb.inspectCurveReadback` | 查询或执行曲线/长度调谐相关操作；先用当前帮助确认可用参数及宿主支持。 |
-| 导线、过孔与网络 | `pcb.listLines`, `pcb.modifyLine`, `pcb.listVias`, `pcb.modifyVia`, `pcb.getNetRules`, `pcb.getNetLength`, `pcb.getNetPrimitives`, `pcb.highlightNet`, `pcb.setNetLock` | 按实际网络和对象操作，读回核对。 |
-| 剩余连接提示 | `pcb.listRatlines` | 在布线前后读取当前 PCB 的飞线；还有结果时按 `nextCursor` 续读。飞线不证明整网连通或 DRC 通过。 |
+| `pcb.placeHole`、`pcb.placePad`、`pcb.placeVia` | 放置独立孔、焊盘或过孔 | 读回孔型、尺寸、层及对应连接，核对测试点制造输出。 |
+| `pcb.routeTrack`、`pcb.listLines`、`pcb.modifyLine`、`pcb.listVias`、`pcb.modifyVia`、`pcb.repairViaEndpoint` | 走线或局部移孔补线 | 按实际几何核对端点、尺寸、间距和连接。 |
+| `pcb.getFanoutPlan`、`pcb.fanout`、`pcb.routePadBranches` | 受限焊盘扇出或接支路 | 核对真实焊盘出口、各层障碍和主干接触。 |
+| `pcb.routeDiffPair`、`pcb.tuneLength`、`pcb.inspectCurveReadback` | 差分走线或调长 | 核对实际端点路径、所需间距、规则及长度。 |
+| `pcb.getNetLength`、`pcb.getNetPrimitives`、`pcb.highlightNet`、`pcb.setNetLock`、`pcb.listRatlines` | 查看线路、剩余连接或保护已验收网络 | 核对网络身份、分页及受影响对象。 |
 
 修改走线时核对目标工程、PCB 和页签。若宿主拆分或合并走线，先核对回执中的新增、消失和变更对象，再读回当前走线。候选 ID 需要核实后才能用于后续操作。

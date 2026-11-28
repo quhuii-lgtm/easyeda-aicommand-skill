@@ -75,8 +75,8 @@ Use `pcb.modifyComponentAttribute` for designator position, angle, font, or visi
 ## Native automatic placement
 
 - `pcb.nativeAutoLayout` is an optional EDA-native method; use it after the user selects it.
-- `dryRun:true` reports counts only; it does not preview component positions.
-- `dryRun:false` moves all unlocked components and leaves locked components in place.
+- Native placement preflight reports counts. Verify actual positions once layout has run.
+- Running placement moves unlocked components. Verify scope and locked components first.
 - Existing routes may become disconnected; allow their movement only with explicit `allowRoutedMovement:true`, then recheck connectivity.
 - Read back moved and failed component IDs and source; verify pads, placement, connectivity, DRC, and persistence.
 
@@ -85,7 +85,7 @@ Use `pcb.modifyComponentAttribute` for designator position, angle, font, or visi
 - `pcb.getElectricalPlacementPlan` makes a read-only translation plan for named movable components and distance limits between real pads identified by component and pad ID or number; use `__help` for parameter details.
 - Review every constraint and proposed move; report unmet limits individually and do not apply the plan.
 - A feasible solution after search exhaustion is not necessarily optimal; a changed PCB identity or source invalidates the old plan.
-- Preview with `pcb.applyElectricalPlacement` using default `dryRun:true`, then execute the reviewed plan with `dryRun:false`.
+- Use `pcb.applyElectricalPlacement` to preview the constraints and targets, then execute the reviewed plan.
 - If a write result is unknown, inspect the task and board before proceeding; do not resend.
 - Read back actual pads and non-target components, then trial-route, run DRC, save, reopen, and verify.
 - The current scope supports one non-rounded rectangular, zero-rotation outline and supported pad bounding boxes; it does not fully check courtyards, concave outlines, or assembly integrity, and pad distance does not prove return-path or EMI performance.
@@ -95,8 +95,8 @@ Use `pcb.modifyComponentAttribute` for designator position, angle, font, or visi
 These commands use functional frames in the schematic associated with the current PCB. They mark regions or locate/highlight them without moving components.
 
 1. Open the target PCB and call `pcb.getSchematicRegions` to read region members and unmatched objects. Include locked members in the review.
-2. Call `pcb.markSchematicRegions` with the default `dryRun:true` to preview the marks. Check the regions and members before deciding.
-3. Only after explicit authorization, call `pcb.markSchematicRegions` with `dryRun:false`. Read back the result, then save, close, reopen, and verify the marks.
+2. Use `pcb.markSchematicRegions` to preview marks and verify membership.
+3. Apply after authorization, then save and reopen to verify the marks.
 4. Use `pcb.locateSchematicRegion(regionId)` to locate/highlight a region. This command does not write design data.
 
 The menu entries are **Mark Functional Regions (No Component Movement)…** and **Locate/Highlight Functional Region…**. They are separate from `pcb.groupBySchematicRegions`, which moves components; do not call that command by default. Check `__help` for complete parameters and results.
@@ -126,10 +126,9 @@ Run `node scripts/check-pcb-placement.mjs placement.json` from the skill folder.
 
 ## Command index
 
-| Task | Commands | Purpose |
+| Commands | When to use | What to verify |
 | --- | --- | --- |
-| Schematic region marks and highlighting | `pcb.getSchematicRegions`, `pcb.markSchematicRegions`, `pcb.locateSchematicRegion` | Read region members, preview marks (`dryRun:true` by default), explicitly execute marks (`dryRun:false`), or locate/highlight without writing design data. |
-| Placement and outline | `pcb.moveComponent`, `pcb.checkPlacement`, `pcb.drawOutline` | Move components, check spacing, and create the board outline. |
-| Native automatic placement | `pcb.nativeAutoLayout` | Optionally inspect read-only counts or run EDA-native placement; locked components remain unchanged, then read back and recheck connectivity. |
-| Pad-distance-constrained placement | `pcb.getElectricalPlacementPlan`, `pcb.applyElectricalPlacement` | Create a read-only plan from explicit pads and distance limits, then preview and apply the specified local translations. |
-| Component-moving groups and recovery | `pcb.groupBySchematicRegions`, `pcb.sourceRollback` | Move components to create groups only when explicitly selected. Verify the target and backup before recovery. |
+| `pcb.getSchematicRegions`, `pcb.markSchematicRegions`, `pcb.locateSchematicRegion` | Mark or locate schematic functional areas | Verify members, unmatched parts, and actual positions. |
+| `pcb.moveComponent`, `pcb.checkPlacement` | Place, adjust, or check components | Read back position, orientation, and pads, then check clearances and exits. |
+| `pcb.nativeAutoLayout`, `pcb.getElectricalPlacementPlan`, `pcb.applyElectricalPlacement` | Use native placement or pad constraints | Check preview scope, locked components, actual positions, and local DFM. |
+| `pcb.groupBySchematicRegions` | Move parts into groups when approved | Verify actual moves, group membership, and unaffected parts. |

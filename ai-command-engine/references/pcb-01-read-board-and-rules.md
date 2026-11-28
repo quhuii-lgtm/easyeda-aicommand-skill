@@ -2,6 +2,33 @@
 
 Use `__help` in the target window for parameters, defaults, results, and examples.
 
+<a id="pcb-rules-before-drawing"></a>
+## Confirm rules before drawing
+
+1. Confirm the target PCB, manufacturer process, board thickness, layer order, copper weights, and acceptance requirements from project records. Ask the requester about missing or conflicting requirements that affect settings. Save a named profile per layer order and copper weight combination, with one general default each for Safe Spacing and Track. Keep only the general rules for the selected process. Keep approved project-specific rules as non-default definitions and verify their assignments. For a different layer structure, start with matching EDA exports.
+2. Apply the stackup in **Layer Manager → Physical Stack → Import**, then apply the rules in **Design → Design Rules → Import Configuration**. Apply project-specific net, layer, or region assignments when required. Retain the board's configuration files with the project.
+3. Save, close, and reopen the target PCB. Verify its identity and project-specific assignments. Run the [setup check](pcb-06-verify-and-save.md#pcb-stage-check) to read back the copper layers, physical stack, rule values, and net references. Start placement, routing, and pours only after it passes. Verified approved settings on an existing board can be reused. Back up before a rules migration and check the scope of changes.
+
+To generate a project copy, run node [generate-pcb-config.mjs](../scripts/generate-pcb-config.mjs) with a new output directory and an optional reviewed changes JSON. The JSON groups replacements under rules or stackup, each with a path array of existing keys and a value of the same type. A generated variant still needs the import and readback above.
+
+<a id="jlc-four-layer-dfm"></a>
+## JLCPCB four-layer manufacturing checks
+
+Use these design targets for new FR-4 boards with a confirmed 2/1/1/2 oz order. Check the actual board thickness, finish, mask color, assembly, and separation method. Apply stricter safety, current, impedance, or component requirements where applicable.
+
+| Board setup | Design target and check |
+| --- | --- |
+| Trace width, copper gap, and board edge | At least 0.20 mm trace width and different-net copper gap on all four layers. Keep copper at least 0.30 mm from routed edges and slots. Check V-scores against the selected process. Verify effective rules for layers, nets, and regions. |
+| Vias and drill clearances | A standard via uses a 0.30 mm hole and 0.60 mm outer diameter. Use 0.30 mm hole-edge spacing between normal vias and 0.45 mm between through-hole component holes. Use 0.25 mm NPTH-to-copper and 0.20 mm via-hole-to-unrelated inner-layer copper targets. Check these in actual geometry where EDA cannot separate the cases. |
+| Solder mask | Use zero expansion on both sides for ordinary pads. Keep test points, tented vias, and special openings controlled separately. Screen 2 oz pads for the 0.20 mm copper-spacing condition for individual dams, then measure actual opening-to-opening distances. |
+| Silkscreen and placement | Use 0.15 mm stroke width, 1.00 mm text height, and aim for 0.20 mm to mask openings and holes. Aim for 0.30 mm between maximum component bodies and screen SMT bodies against a greater-than-0.50 mm routed-edge clearance. |
+
+- **Apply the profile.** Import the [physical stack](../examples/jlc-4layer-2-1-1-2oz-stackup.json), then select “嘉立创四层外2内1 DFM” in Design Rules. On first use, import the [rule file](../examples/jlc-4layer-2-1-1-2oz-rules.json) into a blank board. Make the 2 oz rules the sole general defaults for Safe Spacing and Track, then save a named profile. Keep the application-wide default.
+- **Read back the applied settings.** Run the setup check above. Verify numeric copper thicknesses of 0.070 / 0.035 / 0.035 / 0.070 mm, both default rules, and ordinary-pad mask expansion on both sides. Before changing mask rules on an existing board, compare both mask layers, other manufacturing layers, and pour bindings.
+- **Process checks.** Use temporary Gerber to check fine-pitch mask dams and merged openings. Keep ordinary drills clear of pads and openings. Record intentional via-in-pad use and check fill, capping, and the actual stencil. Follow the [stage checks](pcb-06-verify-and-save.md#pcb-stage-check) and [manufacturing file requirements](manufacturing-file-requirements.md).
+
+[JLCPCB process capabilities](https://www.jlc.com/portal/vtechnology.html) · [JLC SMT process](https://www.jlc.com/portal/q7i64042.html) · [JLC SMT DFM guide](https://m.jlc.com/portal/server_guide_41516.html)
+
 ## Required Operation Order
 
 First identify whether this task covers placement, a local change, whole-board routing, or manufacturing delivery. Work only on this round and affected objects; reuse accepted work. Do not guess missing process, mechanical, or electrical parameters.
@@ -24,7 +51,7 @@ Grouping, autorouting, and the automatic arrangement or optimization tools below
 
 | Optional tool | When to offer | What to do if selected |
 | --- | --- | --- |
-| Schematic functional-region marks and highlighting | After the target PCB and its schematic association are verified; ask whether to mark or locate regions. | Read memberships and unmatched objects with `pcb.getSchematicRegions`, including locked members. Preview `pcb.markSchematicRegions` with its default `dryRun:true`; execute only after an explicit choice with `dryRun:false`, then read back, save, close, reopen, and verify. `pcb.locateSchematicRegion` only locates/highlights and does not write design data. |
+| Schematic functional-region marks and highlighting | Offer after verifying the PCB and schematic association. | Follow [component placement](pcb-02-group-and-place.md) to preview and verify members and unmatched items. |
 | Component-moving groups | Only when the user explicitly wants components moved and has reviewed the impact. | `pcb.groupBySchematicRegions` moves components while making groups. This is separate from region marks and highlighting; do not call it by default. |
 | Autorouting | Offer when routing is in scope and placement, rules, and constrained corridors have been checked. | Default to EDA-native routing with an explicit net list. For FreeRouting or KiRouting, check that engine's input format, runtime, and net selection using the [autorouting workflow](pcb-04-autoroute-and-import.md). |
 | Dense-pin fanout | When dense pads or layer exits need fanout and actual pads, nets, widths, vias, and obstacles are known. | Prepare a plan, verify executable scope, execute and inspect. Not selecting a macro does not waive required escapes or connections. |
@@ -106,11 +133,11 @@ The user initiates and confirms schematic-to-PCB updates in EDA. AI does not cal
 
 Use `pcb.listComponents`, `pcb.getComponentPads`, `pcb.listNets`, and `pcb.listLayers` to inspect the active board. Get object IDs from the current PCB; do not reuse IDs from screenshots or another project. Check pad-array indexes (one-based) separately from runtime IDs.
 
-For `pcb.placePad` and `pcb.placeHole`, use target metadata only when it appears in current `__help`; the command registry checks it against the active document and project, rejects mismatches before writing, and does not switch pages. `pcb.placePad` supports standalone circle, oval, and rectangle shapes on the top or bottom layer; true ellipse is unsupported because save-and-reopen turns it into a circle. Its optional `padType` is `normal` by default or `test` for one marked test point. It does not select nets or automatically place or avoid batches of test points; verify the test-point manufacturing export.
-
-`pcb.placeVia` accepts `viaType:0` for a normal via or `2` for a single stitching via; `pcb.listVias` reads the type, and `pcb.modifyVia` can change it. This does not provide automatic batch stitching or avoidance.
+For standalone pads and mounting holes, follow the [placement guide](pcb-02-group-and-place.md).
 
 ## Outline and layers
+
+If the physical stackup interface is unavailable, apply the configuration through EDA Layer Manager and verify it after saving and reopening.
 
 - `pcb.drawOutline` uses lower-left coordinates and dimensions in mil. Before drawing another outline, inspect existing primitive types and IDs.
 - `pcb.getCanvasOrigin` reads the canvas-to-data-origin offset in mil; `pcb.setCanvasOrigin` changes that offset without moving design primitives. Manufacturing outputs that use the canvas origin can therefore have different coordinates; check manufacturing coordinates after changing it.
@@ -119,32 +146,21 @@ For `pcb.placePad` and `pcb.placeHole`, use target metadata only when it appears
 
 ## Design rule updates
 
-Read `pcb.getDesignRules` before changing rules. If public getters return empty analysis subitems, mark those configuration fields uncovered; do not guess fields or values. DRC checks remain available.
-
-Preview `pcb.updateDesignRules` with its default `dryRun:true`; execute with `dryRun:false` only after reviewing the preview. Change only specified fields inside `configuration.config`; the outer `name` is host metadata and is not writable. Update bindings only on existing network/class entries and preserve their identities. Assigning a class rule also assigns it to existing members; the preview lists affected rows, and explicit net changes in the same request take precedence. Read back after writing. Save, close, and reopen the PCB to verify persistence. If the outcome is unknown, stop dependent work and inspect the current rules.
-
-Add a TRACK definition only by supplying the complete `config.Physics.Track.<name>` object. A new definition can be combined with supported existing-field changes in the same update request; use `__help` for exact paths and units. `pcb.deleteTrackRule` deletes only a source-matched, unreferenced, non-default TRACK definition on the current PCB. This is separate from deleting an application-level template with `pcb.deleteRuleConfiguration`; review the default preview, then save and reopen to check persistence.
-
-Reported normalizations are limited to numeric representation differences with field-by-field source evidence, such as an unselected `SAFE` spacing cell or mapped `SOLDER`/`PASTE` expansion. They are not general tolerances and do not mean every rule is mapped or verified.
-
-Rule configuration commands manage the application-level template library. `list` and `get` read templates; `save` copies an existing full configuration, using the current PCB configuration when no source is specified; `rename` and `delete` manage custom templates. These commands do not call a default-setting API, and saving a template does not apply it to the current PCB. Check returned board/default status separately when needed; a successful template write does not establish other SDK state. Review the default `dryRun:true` preview before any write. Check `__help` for command parameters and fields.
-
-Saving the current PCB configuration and copying a custom template are verified paths. Copying a system template's original format remains unresolved; do not apply it to a PCB as a hidden conversion step. If the default template name cannot be read, report its state as unverified even when template content verification succeeds.
-
-A named equal-length tolerance binding may also become `default` on save. Retaining its current value does not prove that the binding stays fixed to that name.
-
-`Track:"default"` follows the default profile. On save, EDA may convert a binding to the current default profile's name into `default`. Do not promise that this named binding remains fixed after a later default-profile change. `verified` confirms immediate readback; verify persistence after saving and reopening.
+- Read current rules, then preview changes and affected assignments. Class changes may affect members. Keep unreadable rules and unresolved assignments open.
+- Apply after reviewing the preview. Read back and follow the [save and reopen scope](pcb-06-verify-and-save.md#save-and-reopen-scope). If the write outcome is unknown, inspect the board before continuing.
+- Saving a profile writes the template library. Verify board application and the application-wide default separately. Before deleting a board rule, confirm it is non-default and unreferenced. If a system template cannot be copied directly, preserve the current board.
+- If a Track or length-tolerance assignment reopens as a default reference, treat it as following the current default. Accept numeric representation differences only with field-level source evidence. Evaluate applied values and rule execution separately.
 
 ## Command index
 
-| Task | Commands | Purpose |
+| Commands | When to use | What to verify |
 | --- | --- | --- |
-| Inspect board | `pcb.listComponents`, `pcb.getComponentPads`, `pcb.listNets`, `pcb.listLayers` | Read components, pads, nets, and layers. |
-| Design rules and templates | `pcb.getDesignRules`, `pcb.updateDesignRules`, `pcb.deleteTrackRule`, `pcb.listRuleConfigurations`, `pcb.getRuleConfiguration`, `pcb.saveRuleConfiguration`, `pcb.renameRuleConfiguration`, `pcb.deleteRuleConfiguration` | Read and update selected fields, remove an eligible current-board TRACK definition, or manage application-level templates. Preview writes and read back after updating. Templates are not applied to the current PCB. |
-| Net classes and length groups | `pcb.createDiffPair`, `pcb.listDiffPairs`, `pcb.deleteDiffPair`, `pcb.createNetClass`, `pcb.listNetClasses`, `pcb.addNetToClass`, `pcb.removeNetFromClass`, `pcb.deleteNetClass`, `pcb.renameNetClass`, `pcb.createEqualLengthGroup`, `pcb.listEqualLengthGroups`, `pcb.renameEqualLengthGroup`, `pcb.deleteEqualLengthGroup`, `pcb.addNetToEqualLengthGroup`, `pcb.removeNetFromEqualLengthGroup` | Manage net classes, differential pairs, and equal-length groups. Deleting a net class does not guarantee prior net colors are restored. Verify targets before changes. |
-| Pad-pair groups | `pcb.listPadPairGroups`, `pcb.createPadPairGroup`, `pcb.renamePadPairGroup`, `pcb.deletePadPairGroup`, `pcb.addPadsToPadPairGroup`, `pcb.removePadsFromPadPairGroup`, `pcb.getPadPairGroupMinWireLengths` | Confirm pad references, read the current groups, then create or update the intended group and read it back. Groups do not route or electrically validate pads; the reported minimum wire length has unknown units and is not a routing acceptance result. Check `__help` for parameters. |
-| Layers and stackup | `pcb.getCurrentLayer`, `pcb.selectLayer`, `pcb.setCopperLayers`, `pcb.setLayerVisible`, `pcb.setLayerLocked`, `pcb.listStackingConfigs`, `pcb.getStackingConfig`, `pcb.applyStackingConfig`, `pcb.saveStackingConfig`, `pcb.renameStackingConfig`, `pcb.deleteStackingConfig`, `pcb.setDefaultStackingConfig`, `pcb.addCustomLayer`, `pcb.removeCustomLayer`, `pcb.modifyLayer`, `pcb.setPcbType` | Inspect or set active layer, copper count, layers, and stackup. EDA 4.1.78 rejects `getCurrentLayer`, stackup commands, and real-time DRC commands with an EDA 4.2 requirement. A rejection is not a successful check. |
-| Selection and cross-probe | `pcb.getSelection`, `pcb.select`, `pcb.clearSelection`, `pcb.crossProbe`, `pcb.getPrimitivesInRegion`, `pcb.getPrimitiveAtPoint` | Read or change selection, cross-probe, or locate primitives by region or point. |
-| Outline and sync | `pcb.drawOutline`, `pcb.importChanges` | Draw the outline. The user confirms schematic sync in EDA. |
-| Vias and test pads | `pcb.placeVia`, `pcb.listVias`, `pcb.modifyVia`, `pcb.placePad` | Place a single stitching via or mark a single standalone test pad when explicitly needed. `pcb.placePad` supports an oval; true ellipse is unsupported. These commands do not generate or arrange batches. Verify source properties and manufacturing output. |
-| Canvas origin | `pcb.getCanvasOrigin`, `pcb.setCanvasOrigin` | Read or set the canvas offset without moving primitives. Recheck origin-based manufacturing coordinates after a change. |
+| `pcb.listComponents`, `pcb.getComponentPads`, `pcb.listNets`, `pcb.listLayers`, `pcb.getNetRules` | Inspect the target board | Verify the board, actual pads, nets, active layers, and effective rules. |
+| `pcb.getDesignRules`, `pcb.updateDesignRules`, `pcb.deleteTrackRule` | Read or change board rules | Check affected scope, values, assignments, and persistence. |
+| `pcb.listRuleConfigurations`, `pcb.getRuleConfiguration`, `pcb.saveRuleConfiguration`, `pcb.renameRuleConfiguration`, `pcb.deleteRuleConfiguration` | Manage named rule profiles | Check profile content, board application, and the new-board default separately. |
+| `pcb.createNetClass`, `pcb.listNetClasses`, `pcb.addNetToClass`, `pcb.removeNetFromClass`, `pcb.deleteNetClass`, `pcb.renameNetClass` | Configure net classes | Verify members, effective assignments, and unaffected nets. |
+| `pcb.createDiffPair`, `pcb.listDiffPairs`, `pcb.deleteDiffPair`, `pcb.createEqualLengthGroup`, `pcb.listEqualLengthGroups`, `pcb.renameEqualLengthGroup`, `pcb.deleteEqualLengthGroup`, `pcb.addNetToEqualLengthGroup`, `pcb.removeNetFromEqualLengthGroup` | Configure differential pairs or matched-length groups | Verify members, rules, layers, and tolerances. |
+| `pcb.listPadPairGroups`, `pcb.createPadPairGroup`, `pcb.renamePadPairGroup`, `pcb.deletePadPairGroup`, `pcb.addPadsToPadPairGroup`, `pcb.removePadsFromPadPairGroup`, `pcb.getPadPairGroupMinWireLengths` | Configure or inspect pad-pair groups | Verify actual pins and membership. Check units before using reported lengths. |
+| `pcb.getCurrentLayer`, `pcb.selectLayer`, `pcb.setCopperLayers`, `pcb.setLayerVisible`, `pcb.setLayerLocked`, `pcb.listStackingConfigs`, `pcb.getStackingConfig`, `pcb.applyStackingConfig`, `pcb.saveStackingConfig`, `pcb.renameStackingConfig`, `pcb.deleteStackingConfig`, `pcb.setDefaultStackingConfig`, `pcb.addCustomLayer`, `pcb.removeCustomLayer`, `pcb.modifyLayer`, `pcb.setPcbType` | Set layers and stackup | Verify actual order, roles, thicknesses, and scope. |
+| `pcb.getSelection`, `pcb.select`, `pcb.clearSelection`, `pcb.crossProbe`, `pcb.getPrimitivesInRegion`, `pcb.getPrimitiveAtPoint` | Cross-probe or locate objects | Verify project, board, and object identity. |
+| `pcb.drawOutline`, `pcb.getCanvasOrigin`, `pcb.setCanvasOrigin` | Create the outline or maintain the origin | Verify outline geometry, dimensions, and fabrication coordinates. |
