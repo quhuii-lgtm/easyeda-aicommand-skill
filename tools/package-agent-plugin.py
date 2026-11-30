@@ -9,7 +9,7 @@ from importlib import import_module
 
 
 PLUGIN_NAME = 'ai-command-engine-companion'
-PLUGIN_VERSION = '0.1.1'
+PLUGIN_VERSION = '0.1.2'
 DESCRIPTION = 'JLCEDA schematic and PCB workflows, local checks, and portable collaboration rules.'
 SKILL_PREFIX = 'skills/ai-command-engine/'
 POLICY_REFERENCE = 'references/agent-workflow.md'

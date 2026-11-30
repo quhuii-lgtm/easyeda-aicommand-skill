@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.11.30.2 / companion 0.1.2
+
+- Matching bilingual save/reopen receipt guidance; complete standalone skill and portable 0.1.2 embed skill 2026.11.30.2. No new client-installation acceptance.
+
 ## 2026.11.30.1
 
 - Clarify project/EDA responsibilities and report handoff in both languages.

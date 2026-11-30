@@ -1,30 +1,35 @@
-# AI Command Engine Skill
+# AI Command Engine AI Packages
 
 [简体中文](README_ZH.md)
 
-## Updated skill guidance
+## What's new in 0.21.25 (since public 0.21.22)
 
-Standalone English/Chinese skill **2026.11.30.1** is a documentation update to 2026.11.28.1. It clarifies the handoff between project management and EDA execution: project management owns requirements, approved scope and parameters, progress, records, and stage acceptance; this skill owns EDA operations, technical checks, reports, save/readback verification, and recovery.
+- Refine PCB save/reopen receipts for evidenced host display/default-field changes on EDA 4.1.105. Keep every before/after difference visible; actual design differences remain failures.
+- Include intervening local via-endpoint repair, DFM-coordinate candidate lookup, and manufacturing-file guidance. Actual help, readback and report coverage determine what is supported.
+- Update the matching standalone skill to 2026.11.30.2 or portable AI companion to 0.1.2. Choose one AI package; both embed the complete bilingual skill 2026.11.30.2.
 
-Newly drawn pages and whole-page delivery require a whole-page report for each page. Ordinary local edits follow the existing affected-scope checks and must not be reported as whole-page acceptance. Existing approval, technical acceptance, manufacturing, and physical-validation requirements remain in force. No operational scripts or runtime dependencies changed.
+## Verified scope and limits
 
-This release contains the complete standalone skill only. The separate project-management skill is not bundled. The optional [portable companion 0.1.1](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/tag/v2026.11.28.1) remains at its previous release and embeds skill 2026.11.28.1; it does not contain this documentation update.
+The installed 0.21.25 package passed first save, close and reopen on an independent EDA 4.1.105 test board. Its receipt listed all 18 known host changes: two inactive layer colors, four editor display-default records, and specified null-to-zero fields on six unfilled material layers. All 150 source records were compared field by field; tracks, vias, pads, outline, nets and rule bindings were preserved.
 
-## Install and use
+A real FR4 permittivity change from 4.2 to 4.7 remained detectable, and a stale revision was rejected before writing. Other hosts and unknown changes retain strict comparison; null and zero are not universally equivalent. A passing persistence receipt does not establish manufacturing, physical performance, or all-command acceptance.
 
-1. Download the [complete English/Chinese skill ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.30.1/ai-command-engine-skill_v2026.11.30.1_en-zh.zip). Extract the complete `ai-command-engine/` folder into your AI client's skills directory. Preserve `references/`, `scripts/`, examples, package files, `VERSION`, and licenses. Back up an existing installation before replacing its skill files; preserve personal instructions and settings.
-2. On the EDA computer, use Node.js >=20.17.0 and run `npm ci --omit=dev` in the skill root.
-3. Ask the AI to read the entry and connection guide, start the proxy in the background, and use the returned endpoint to verify the instance and intended project with a read-only query before editing. Skill installation does not authorize arbitrary project edits.
-4. Install the EDA extension separately from the [plugin repository](https://github.com/quhuii-lgtm/easyeda-aicommand/releases/tag/v0.21.22) and allow external interaction. Updating the skill does not upgrade the EDA extension.
+Portable-package contents were checked offline; installation in Codex, Claude, Kimi and OpenCode is untested. Automated single-pad and instance-silkscreen writes retain the limits documented by the skill.
 
-The installed instance's `__help` and actual coverage determine which commands are available. Unsupported or incomplete checks remain incomplete; a successful command does not prove stage, board, manufacturing, or physical acceptance. A compatible running proxy and its user data can be reused; this publication does not restart the shared bridge.
+## Packages and first installation
 
-## EDA compatibility notes (reviewed 2026-11-28)
+The EDA extension, local proxy and AI guidance are separate components. Installing an .eext does not install Node.js or AI skills.
 
-The current public EDA download is [v0.21.22](https://github.com/quhuii-lgtm/easyeda-aicommand/releases/tag/v0.21.22). Local candidate v0.21.23 is not published by this release. Updating AI files does not upgrade the EDA extension or enable candidate-only interfaces in v0.21.22.
+1. Install the EDA extension from the marketplace, or download the Chinese-UI .eext from the [plugin release](https://github.com/quhuii-lgtm/easyeda-aicommand/releases/tag/v0.21.25) and use Advanced → Extension Manager → Import, then enable external interaction.
+2. Choose the [complete standalone bilingual skill](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/tag/v2026.11.30.2) or portable AI companion 0.1.2. Standalone: copy the entire ai-command-engine folder into the client's skill location. Portable: use the client's supported local plugin mechanism, or import its skills directories. Preserve references, scripts, examples and dependency files.
+3. On the EDA computer, use Node.js >=20.17.0 and run `npm ci --omit=dev` in standalone ai-command-engine/ or portable skills/ai-command-engine/. Ask AI to read the entry/setup guide and start the proxy in the background; do not copy one proxy script alone.
+4. Start the EDA bridge. The proxy selects an available port in 49720–49729; check its returned endpoint, health, instance and intended project with a read-only query before drawing.
 
-The reviewed v0.21.23 candidate adds designator-based BOM/placement-footprint checks and corrected Gerber clear-polarity geometry bounds that are absent from the reviewed v0.21.22 runtime. Other mentioned interfaces/parameters, including drillTargets, minimumSilkDrillGapMm, pcb.lookupDfmCoordinate and pcb.repairViaEndpoint, were not confirmed in either reviewed package. Do not assume installing the candidate provides them. Inspect the installed instance's help and actual response coverage before each dependent step; unsupported or unproven checks remain incomplete, never passing. Continue only independent authorized work.
+For first installation, give a locally capable AI the complete package path and ask it to check the environment, install proxy dependencies, start it in the background and report a read-only connection/project check before making any drawing changes. Chat-only AI requires manual local steps.
 
-## Verification
+Ordinary drawing needs no SMT credentials. Preserve personal instructions and proxy user data. Marketplace and GitHub publication schedules may differ. Installing a package does not authorize arbitrary project writes.
 
-Package integrity, internal links, preserved operation content, and project/operation handoff were checked. This documentation release adds no new EDA host, clean-machine installation, routing, or manufacturing acceptance.
+## Downloads / 下载
+
+- [Standalone ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.30.2/ai-command-engine-skill_v2026.11.30.2_en-zh.zip)
+- [Portable ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.30.2/ai-command-engine-companion_v0.1.2_portable.zip)

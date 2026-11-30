@@ -1,30 +1,36 @@
-# AI Command Engine 技能
+# AI Command Engine AI配套包
 
 [English](README.md)
 
-## 本次技能说明更新
+## 最近更新：0.21.25（相比公开版0.21.22）
 
-独立中英文技能 **2026.11.30.1** 在2026.11.28.1基础上更新说明。明确项目管理与EDA执行的交接：项目管理负责需求、批准范围和参数、进度、记录及阶段验收；本技能负责EDA操作、技术检查、报告、保存读回与恢复。
+- 修正PCB保存重开回执：在已实测的EDA 4.1.105中识别并列出已知宿主显示设置与未填材料层默认值变化；保留每处前后值，不静默忽略设计差异。
+- 同步更新期间新增的局部移孔补线、DFM坐标候选定位及制造文件检查指导。命令能检查的对象和未覆盖内容以实际帮助、读回及报告为准。
+- 请同步更新配套独立技能2026.11.30.2，或便携AI配套插件0.1.2。两个AI包二选一，均内嵌完整中英文技能2026.11.30.2。
 
-新绘图页或整页交付须逐页提供整页报告；普通局部修改按原指南核对受影响范围，不能据此宣称整页通过。原有审批、技术验收、制造检查和实物验证要求保留。本次未改变操作脚本或运行依赖。
+## 本次已验证与限制
 
-本次只提供完整独立技能，不捆绑项目管理技能。可选的[便携配套插件0.1.1](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/tag/v2026.11.28.1)保留上一版，内嵌技能2026.11.28.1，未包含本轮说明更新。
+EDA 4.1.105独立试板首次保存、关闭、重开通过。回执完整列出18处已知宿主变化：两处图层非活动颜色、四条编辑器默认显示记录，以及六个未填材料层的指定空值转零。150条源记录逐字段核对，线、孔、焊盘、板框、网络和规则绑定保持。
 
-## 安装与使用
+FR4介电常数4.2到4.7的真实变化仍可检出，旧修订在写入前拒绝。其他宿主版本和未知变化保持严格比较；不把空值和零一概视为等价。完整回执通过不代表整板制造、性能或所有命令已验收。
 
-1. 下载[完整中英文技能ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.30.1/ai-command-engine-skill_v2026.11.30.1_en-zh.zip)，将完整 `ai-command-engine/` 目录放入AI客户端的技能目录。保留参考、脚本、示例、依赖文件、版本文件和许可证。升级前备份原目录，保留个人指令和设置。
-2. 在EDA所在电脑准备Node.js >=20.17.0，在技能根目录运行 `npm ci --omit=dev`。
-3. 让AI先读入口与连接指南，后台启动代理，使用返回的实际地址只读核对实例及目标工程后再操作。安装技能不等于授权任意修改工程。
-4. EDA扩展从[插件仓库](https://github.com/quhuii-lgtm/easyeda-aicommand/releases/tag/v0.21.22)单独安装并允许外部交互。更新技能不会升级EDA扩展。
+便携AI包已离线核包，尚未完成Codex、Claude、Kimi、OpenCode逐客户端实装验证。自动单焊盘及实例丝印写入仍按现有技能限制，不能把说明列举的命令当作全部可用或全部通过。
 
-可用命令以实际实例的 `__help` 和返回覆盖为准。不支持或未完成的检查保持未完成；命令成功不代表阶段、整板、制造或实物验收通过。可沿用兼容代理及原用户数据，本次发布不会重启共享桥接。
+## 三种包与安装
 
-## EDA兼容说明（2026-11-28核对记录）
+EDA扩展、代理和AI技能是独立部分，市场安装扩展不会自动安装Node.js或AI技能。
 
-当前公开EDA下载是[0.21.22](https://github.com/quhuii-lgtm/easyeda-aicommand/releases/tag/v0.21.22)。本机0.21.23候选不随本次发布。更新AI文件不会升级EDA扩展，也不会使候选接口在公开0.21.22中可用。
+1. **EDA扩展**：从嘉立创扩展市场安装，或从[GitHub插件发布页](https://github.com/quhuii-lgtm/easyeda-aicommand/releases/tag/v0.21.25)下载.eext，在专业版“高级→扩展管理器→导入”后启用并允许外部交互。
+2. **独立技能**：从[技能发布页](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/tag/v2026.11.30.2)下载 `ai-command-engine-skill_v2026.11.30.2_en-zh.zip`，把完整ai-command-engine目录安装到AI工具的技能目录，保留参考文件、脚本、示例及依赖文件。
+3. **便携AI配套插件**：同页下载 `ai-command-engine-companion_v0.1.2_portable.zip`，按客户端支持的本地插件机制导入；只支持技能的客户端可使用包内skills目录。独立技能和便携插件二选一，不要把AI ZIP上传到EDA扩展市场。
+4. 在EDA所在电脑准备Node.js >=20.17.0，在独立技能根目录或便携包skills/ai-command-engine目录运行 `npm ci --omit=dev`。让AI先读取技能入口和连接指南，在后台启动代理；不要只复制一个代理脚本。
+5. 点击“AI指令引擎→启动桥接”。代理默认从49720–49729选择可用端口，核对启动结果中的实际地址、健康状态和连接实例，再只读核对目标工程后开始绘图。
 
-对照的0.21.23候选增加了按位号核对BOM／贴片坐标封装，以及Gerber清除极性几何上下界修正；公开0.21.22未包含这两项。资料中提到的drillTargets、minimumSilkDrillGapMm、pcb.lookupDfmCoordinate、pcb.repairViaEndpoint，在本轮对照的两个安装包中均未确认实现，不能承诺安装候选即可使用。每个依赖步骤先核对实际实例帮助和返回覆盖；不支持或未证实的检查保持未完成，不能记为通过，只继续不依赖它的已授权工作。
+首次安装可把以上完整包路径交给能操作本机的AI，并告诉它：“按包内指南检查环境，安装代理依赖，后台启动代理，只读核对EDA实例和目标工程；先报告连接结果，等待具体绘图任务。”纯聊天AI需要用户按指南在本机执行。
 
-## 核对范围
+普通绘图不需要SMT密钥；SMT查询另配开放平台凭据。升级前保留个人指令与用户数据，不强行重启共享代理。市场与GitHub可能处于不同审核进度，以各渠道实际版本为准。
 
-已核对包完整性、内部链接、原操作要求保留及项目/操作技能交接。本轮说明发布没有新增EDA宿主、干净机器安装、布线或制造验收。
+## Downloads / 下载
+
+- [Standalone ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.30.2/ai-command-engine-skill_v2026.11.30.2_en-zh.zip)
+- [Portable ZIP](https://github.com/quhuii-lgtm/easyeda-aicommand-skill/releases/download/v2026.11.30.2/ai-command-engine-companion_v0.1.2_portable.zip)

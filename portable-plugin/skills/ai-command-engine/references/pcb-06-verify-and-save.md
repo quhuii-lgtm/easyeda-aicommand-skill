@@ -100,6 +100,7 @@ Use mil coordinates directly when the report identifies them as data-origin coor
 - Ordinary local changes (position, angle, silkscreen, attributes, added traces, or routine repour): compare the target, affected connections, and non-target content, then save. Do not require reopening the entire project each time.
 - If this delivery deletes/replaces components or existing routes, changes nets or stackup, copies a PCB, or explicitly requires persistence verification: save, reopen the affected PCB, and check the relevant content; do not compare only primitive IDs/counts.
 - If not reopened, report “saved; reopen not verified.” Report “save and reopen verified” only after readback. If write/save status is unknown, first investigate the original operation; do not force-close, replay, or mask uncertainty with another save.
+- For `pcb.save` with reopen verification, report any host changes listed in the response, including display defaults or default stackup fields. Treat remaining source differences as a failed comparison and inspect the reopened board before retrying.
 
 ### Restore one PCB from a source backup
 

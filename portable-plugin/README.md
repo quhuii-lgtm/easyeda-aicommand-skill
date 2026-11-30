@@ -7,3 +7,5 @@ One package contains the AI Command Engine skill, its existing scripts and refer
 - To apply the conversation and execution policy to unrelated tasks, merge the packaged `AGENTS.md` into the instruction file your client reads, such as `CLAUDE.md` in Claude Code. Preserve existing instructions. When working with AI Command Engine, its skill also links to the packaged policy. The `agent-workflow` skill is available for explicit use in other tasks.
 
 EDA operations require local execution on the machine running the compatible JLCEDA Pro extension and the included local proxy. Follow [Connection and Environment](skills/ai-command-engine/references/setup.md) for dependencies and startup. For AI Command Engine in Chinese, use [the Chinese entry](skills/ai-command-engine/SKILL_ZH.md). Subagent selection respects the user's instructions, client tools, and permissions.
+
+This package is version 0.1.2, embedding bilingual skill 2026.11.30.2. Save/reopen receipts list evidenced EDA 4.1.105 host changes; other changes remain strict. Offline package verification does not prove client installation.

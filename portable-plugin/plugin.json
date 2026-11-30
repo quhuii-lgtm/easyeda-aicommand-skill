@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ai-command-engine-companion",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "JLCEDA schematic and PCB workflows, local checks, and portable collaboration rules.",
   "extensions": {
     "com.openai": {
