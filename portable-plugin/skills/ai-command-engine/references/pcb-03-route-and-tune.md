@@ -59,7 +59,7 @@ Use `__help` in the target window for parameters, defaults, results, and example
 
 ## Routing and vias
 
-Use `pcb.repairViaEndpoint` to preview moving one through via with the endpoints of one or two same-net straight tracks. Select at most one track per copper layer, with an endpoint at the old via location. Confirm the PCB, tracks, and new location, then apply the preview revision. The command backs up the PCB and reads back each step. Inspect actual primitives after a partial result. Check pads, clearance to other nets, and actual copper connections, then run DRC, save, and reopen.
+Use `pcb.repairViaEndpoint` to preview moving one through via with the endpoints of one or two same-net straight tracks. Select at most one track per copper layer, with an endpoint at the old via location. Confirm the PCB, tracks, and new location, then apply the preview revision. The updated command checks contact with solid rectangular pads using their rotation and corner geometry. The command backs up the PCB and reads back each step. Inspect actual primitives after a partial result. Check pads, clearance to other nets, and actual copper connections, then run DRC, save, and reopen.
 
 Use `pcb.routeTrack` for a verified path on an existing net and enabled layer. Read back endpoints, width, and connections.
 

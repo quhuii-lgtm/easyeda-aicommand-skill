@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.01.1 / companion 0.1.3
+
+- Bilingual rectangular-pad contact and partial DFM-read guidance. Single SDK-read failure is simulation-only; AI client installation remains untested.
+
 ## 2026.11.30.2 / companion 0.1.2
 
 - Matching bilingual save/reopen receipt guidance; complete standalone skill and portable 0.1.2 embed skill 2026.11.30.2. No new client-installation acceptance.
