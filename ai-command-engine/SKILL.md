@@ -13,6 +13,17 @@ Operate JLCEDA Professional through the local command proxy. Send structured com
 2. Use the guidance below for the current task. For read-only work, go straight to the relevant command index. For drawing or edits, read the required checks first, then the operation and acceptance sections that apply.
 3. Choose a command from the relevant stage. Use the [command index](references/commands-frequency.md) if needed. Query `__help` in the target window for parameters, defaults, return fields, and examples.
 
+## Working with Project Management
+
+This skill maintains EDA operations, technical checks, report generation, save/readback verification, and recovery.
+Use hw-project where applicable, or the project's existing process, for requirements, plans, approvals, progress, records, and stage acceptance.
+Before execution, receive the target project/document, current revision, approved parameters, allowed scope, expected result, acceptance requirements, and objects to preserve.
+Treat project-specific checks as inputs; do not substitute plugin defaults or duplicate project approval procedures here.
+Return actual changes, target and saved revisions, check coverage and itemized results, report paths, save/reopen status, and uncovered items with their impact.
+For newly drawn pages or whole-page delivery, return a whole-page acceptance report for each schematic page. For ordinary local edits, follow the relevant guide and return results for the affected scope without claiming whole-page acceptance. For PCBs, return the setup, placement, per-area routing, and final manufacturing reports applicable to the current stage.
+Passing technical checks does not replace project stage acceptance, human approval, order authorization, or physical validation.
+Standalone local operations do not require a full project workflow. If a plan, interface, or approved parameter must change, stop affected operations and return the decision to the project process while retaining valid approvals.
+
 ## Execution Requirements
 
 - Specify `instanceId` in every request and verify the project and target document. Only one actor may write to a given document at a time.

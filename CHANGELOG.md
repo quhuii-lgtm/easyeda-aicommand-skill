@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.11.30.1
+
+- Clarify project/EDA responsibilities and report handoff in both languages.
+- Distinguish whole-page delivery from affected-scope local checks while retaining approvals and acceptance requirements.
+- Standalone skill only; no runtime, EDA extension, or portable-plugin update.
+
 ## 2026.11.28.1 / companion 0.1.1
 
 - Reading order, stage indexes, pre-drawing rules, per-area DFM/collision context and optional routing guidance; portable 0.1.1 embeds matching skill version.
