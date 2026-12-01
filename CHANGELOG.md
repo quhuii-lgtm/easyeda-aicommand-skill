@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.01.2 / companion 0.1.4
+
+- Bilingual constraint-region copper binding and routed-total equal-length guidance. Installed extension checks passed on EDA 4.1.117 independent boards; portable client installation remains untested.
+
 ## 2026.12.01.1 / companion 0.1.3
 
 - Bilingual rectangular-pad contact and partial DFM-read guidance. Single SDK-read failure is simulation-only; AI client installation remains untested.

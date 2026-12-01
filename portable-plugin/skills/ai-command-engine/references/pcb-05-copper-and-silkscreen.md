@@ -74,6 +74,7 @@ Manufacturing analysis parses supported Gerber layers and reports side, category
 | Commands | When to use | What to verify |
 | --- | --- | --- |
 | `pcb.pourCopper`, `pcb.listPours`, `pcb.modifyPour`, `pcb.rebuildPour`, `pcb.getPourFillReadback` | Create, edit, or rebuild pours | Verify outline, net, layer, actual fill, and trunk connectivity. |
+| `pcb.bindRegionCopperRule` | Bind an existing copper rule to a constraint region, including a no-connection rule | Preview and verify the binding. Repour, compare Gerber inside and outside the region, and confirm after save and reopen. |
 | `pcb.getAutoCopperPlan`, `pcb.autoCopper`, `pcb.getPadExpansionPlan`, `pcb.expandPads`, `pcb.reviewCopperShape` | Plan local copper or pad expansion, or check cross-sections | Verify geometry and scope, and check mask openings in output. |
 | `pcb.getNetSilkscreenPlan`, `pcb.generateNetSilkscreen`, `pcb.listStrings`, `pcb.placeString`, `pcb.modifyString`, `pcb.modifyComponentAttribute`, `pcb.checkSilkscreen` | Create or edit text, designators, and net silkscreen | Check legibility, orientation, and clearance to pads, openings, and board edges. |
 | `pcb.getInstancePadMaskPlan`, `pcb.getInstanceSilkscreenPlan` | Locate instance pad-mask and silkscreen geometry | Verify the component, pin, side, and target geometry. |

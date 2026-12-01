@@ -159,6 +159,7 @@
 | `pcb.routeTrack`、`pcb.listLines`、`pcb.modifyLine`、`pcb.listVias`、`pcb.modifyVia`、`pcb.repairViaEndpoint` | 走线或局部移孔补线 | 按实际几何核对端点、尺寸、间距和连接。 |
 | `pcb.getFanoutPlan`、`pcb.fanout`、`pcb.routePadBranches` | 受限焊盘扇出或接支路 | 核对真实焊盘出口、各层障碍和主干接触。 |
 | `pcb.routeDiffPair`、`pcb.tuneLength`、`pcb.inspectCurveReadback` | 差分走线或调长 | 核对实际端点路径、所需间距、规则及长度。 |
+| `pcb.getEqualLengthCheck` | 补查等长网络组 | 核对实际容差和每网走线总长。支路和弧长计入，过孔孔壁长度除外。项目要求端到端长度或时延时单独核对。 |
 | `pcb.getNetLength`、`pcb.getNetPrimitives`、`pcb.highlightNet`、`pcb.setNetLock`、`pcb.listRatlines` | 查看线路、剩余连接或保护已验收网络 | 核对网络身份、分页及受影响对象。 |
 
 修改走线时核对目标工程、PCB 和页签。若宿主拆分或合并走线，先核对回执中的新增、消失和变更对象，再读回当前走线。候选 ID 需要核实后才能用于后续操作。

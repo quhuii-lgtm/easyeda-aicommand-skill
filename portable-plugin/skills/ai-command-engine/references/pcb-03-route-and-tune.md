@@ -132,6 +132,7 @@ Official references: [90-degree arc equal-length style](https://prodocs.easyeda.
 | `pcb.routeTrack`, `pcb.listLines`, `pcb.modifyLine`, `pcb.listVias`, `pcb.modifyVia`, `pcb.repairViaEndpoint` | Route or make a local trace/via edit | Verify actual endpoints, dimensions, clearance, and connections. |
 | `pcb.getFanoutPlan`, `pcb.fanout`, `pcb.routePadBranches` | Fan out constrained pads or route branches | Verify actual pad exits, obstacles on each affected layer, and trunk contact. |
 | `pcb.routeDiffPair`, `pcb.tuneLength`, `pcb.inspectCurveReadback` | Route a differential pair or tune length | Verify actual endpoint paths, spacing, rules, and lengths. |
+| `pcb.getEqualLengthCheck` | Supplement DRC for equal-length net groups | Check the effective tolerance and routed total for each net. Totals include branches and arcs. Via barrels are excluded. Check endpoint lengths and delay separately when required. |
 | `pcb.getNetLength`, `pcb.getNetPrimitives`, `pcb.highlightNet`, `pcb.setNetLock`, `pcb.listRatlines` | Inspect paths and remaining connections or protect accepted nets | Verify net identity, complete pagination, and affected objects. |
 
 Confirm the project, PCB and tab when modifying a track. If the host splits or merges tracks, inspect the added, removed and changed objects in the receipt and read back the current tracks. Verify candidate IDs before any follow-up operation.

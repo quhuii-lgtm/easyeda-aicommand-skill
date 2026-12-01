@@ -92,6 +92,7 @@ SDK 候选检查会把同面丝印文字、位号、线、弧、Polyline 和焊�
 | 指令 | 什么时候用 | 做完检查什么 |
 | --- | --- | --- |
 | `pcb.pourCopper`、`pcb.listPours`、`pcb.modifyPour`、`pcb.rebuildPour`、`pcb.getPourFillReadback` | 建铜区、调整或重铺 | 核对边框、网络、图层、实填及主干连接。 |
+| `pcb.bindRegionCopperRule` | 将已有铺铜规则（含无连接）绑定到约束区域 | 预览并核对绑定。重铺后对比区内、区外 Gerber，保存重开后确认。 |
 | `pcb.getAutoCopperPlan`、`pcb.autoCopper`、`pcb.getPadExpansionPlan`、`pcb.expandPads`、`pcb.reviewCopperShape` | 规划局部铜形、焊盘扩展或核对截面 | 核对几何及作用范围，制造开窗用输出复核。 |
 | `pcb.getNetSilkscreenPlan`、`pcb.generateNetSilkscreen`、`pcb.listStrings`、`pcb.placeString`、`pcb.modifyString`、`pcb.modifyComponentAttribute`、`pcb.checkSilkscreen` | 创建或调整文字、位号和网络丝印 | 核对可读性、朝向和到焊盘、开窗及板边的距离。 |
 | `pcb.getInstancePadMaskPlan`、`pcb.getInstanceSilkscreenPlan` | 只读定位单焊盘阻焊和封装丝印 | 核对器件、脚号、板面和目标几何。 |

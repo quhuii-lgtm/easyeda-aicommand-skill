@@ -8,6 +8,4 @@ One package contains the AI Command Engine skill, its existing scripts and refer
 
 EDA operations require local execution on the machine running the compatible JLCEDA Pro extension and the included local proxy. Follow [Connection and Environment](skills/ai-command-engine/references/setup.md) for dependencies and startup. For AI Command Engine in Chinese, use [the Chinese entry](skills/ai-command-engine/SKILL_ZH.md). Subagent selection respects the user's instructions, client tools, and permissions.
 
-This package is version 0.1.2, embedding bilingual skill 2026.11.30.2. Save/reopen receipts list evidenced EDA 4.1.105 host changes; other changes remain strict. Offline package verification does not prove client installation.
-
-This package is version 0.1.3, embedding bilingual skill 2026.12.01.1. Rectangular pad contact and partial DFM-read guidance are included. Single-object read failures are simulation-only. Offline packaging does not prove client installation.
+This package is version 0.1.4, embedding bilingual skill 2026.12.01.2. Constraint-region copper binding and routed-total equal-length guidance are included. Via barrels and pin-pair delay are excluded. Offline packaging does not prove client installation.
